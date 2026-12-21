@@ -15,7 +15,7 @@ const SOURCE_URL =
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'czech_republic',
+      scope: 'czech_republic',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'czech_republic'],
       source: 'sdacia',

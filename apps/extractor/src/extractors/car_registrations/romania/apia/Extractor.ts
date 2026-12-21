@@ -14,7 +14,7 @@ const SOURCE_URL = 'https://www.apia.ro/comunicate-de-presa';
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'romania',
+      scope: 'romania',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'romania'],
       source: 'apia',

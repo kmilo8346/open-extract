@@ -75,7 +75,7 @@ interface IGrouped {
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'singapore',
+      scope: 'singapore',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'singapore'],
       source: 'lta',

@@ -25,7 +25,7 @@ interface Rectangle {
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'thailand',
+      scope: 'thailand',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'thailand'],
       source: 'autolifethailand',

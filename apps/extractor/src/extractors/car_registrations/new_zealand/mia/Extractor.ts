@@ -14,7 +14,7 @@ const SOURCE_URL = 'https://www.mia.org.nz/Sales-Data/Vehicle-Sales';
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'new_zealand',
+      scope: 'new_zealand',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'new_zealand'],
       source: 'mia',

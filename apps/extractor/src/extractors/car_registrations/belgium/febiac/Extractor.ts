@@ -14,7 +14,7 @@ const SOURCE_URL = 'https://www.febiac.be/fr/presse';
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'belgium',
+      scope: 'belgium',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'belgium'],
       source: 'febiac',

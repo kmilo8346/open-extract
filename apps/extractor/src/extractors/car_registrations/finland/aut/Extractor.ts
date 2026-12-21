@@ -34,7 +34,7 @@ const MONTH_MAP = {
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'finland',
+      scope: 'finland',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'finland'],
       source: 'aut',

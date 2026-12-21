@@ -22,7 +22,7 @@ const KBA_SOURCE_URL =
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'germany',
+      scope: 'germany',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'germany'],
       source: 'kba',

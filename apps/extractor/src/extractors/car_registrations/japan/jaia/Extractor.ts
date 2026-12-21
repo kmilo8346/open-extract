@@ -18,7 +18,7 @@ const SOURCE_URL = `https://jaia-jp.org/ja/stats/stats-new-car-ja/?post_year={YE
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'japan',
+      scope: 'japan',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'japan'],
       source: 'jaia',
