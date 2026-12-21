@@ -1,0 +1,342 @@
+import { mkdtemp, rm, writeFile } from 'fs/promises';
+import os from 'os';
+import path from 'path';
+import chalk from 'chalk';
+import { ExtractorDb, getExtractorDb } from '../db/PostgresClient';
+import { getRawStorage, RawStorage } from '../storage/RawStorage';
+
+const SLUG_REGEX = /^[a-z0-9_]+$/;
+
+export type ExtractorTopic = 'car_registrations' | 'earning_calls';
+
+export interface FileData {
+  path: string;
+  data: Buffer;
+}
+
+export interface FileOuput {
+  name: string;
+  data: any[];
+  fields?: string[];
+}
+
+export interface Config {
+  region: string;
+  topic: ExtractorTopic;
+  folders: string[];
+  source: string;
+  fileext: string;
+  disabled?: boolean;
+}
+
+export class DateId {
+  public year: number;
+
+  constructor(year: number) {
+    this.year = year;
+  }
+
+  static fromText(text: string): DateId {
+    const year = parseInt(text);
+    return new DateId(year);
+  }
+
+  valueOf(): number {
+    return this.year;
+  }
+
+  toString(): string {
+    return this.year.toString();
+  }
+
+  toPeriodFilter(): Record<string, number> {
+    return { year: this.year };
+  }
+
+  equals(dateId: DateId): boolean {
+    return this.valueOf() === dateId.valueOf();
+  }
+
+  greaterThan(dateId: DateId): boolean {
+    return this.valueOf() > dateId.valueOf();
+  }
+
+  lessThan(dateId: DateId): boolean {
+    return this.valueOf() < dateId.valueOf();
+  }
+
+  greaterOrEqualThan(dateId: DateId): boolean {
+    return this.valueOf() >= dateId.valueOf();
+  }
+
+  lessOrEqualThan(dateId: DateId): boolean {
+    return this.valueOf() <= dateId.valueOf();
+  }
+}
+
+export abstract class BaseExtractor<C extends Config = Config> {
+  public config: C;
+  protected storage: RawStorage;
+  protected db: ExtractorDb;
+
+  constructor(config: C) {
+    if (!SLUG_REGEX.test(config.region)) {
+      throw new Error(
+        `Invalid extractor region "${config.region}": must match ${SLUG_REGEX}`
+      );
+    }
+    if (!SLUG_REGEX.test(config.source)) {
+      throw new Error(
+        `Invalid extractor source "${config.source}": must match ${SLUG_REGEX}`
+      );
+    }
+
+    this.config = config;
+    this.storage = getRawStorage();
+    this.db = getExtractorDb();
+  }
+
+  protected getStoragePrefix(): string {
+    const { region, topic, source } = this.config;
+    return `${region}/${topic}/${source}`;
+  }
+
+  protected getRawKey(fileName: string): string {
+    return `${this.getStoragePrefix()}/${fileName}`;
+  }
+
+  protected getTableName(outputName: string): string {
+    return `${this.config.source}__${outputName}`;
+  }
+
+  protected async withTempFile<T>(
+    fileName: string,
+    data: Buffer,
+    fn: (tempPath: string) => Promise<T>
+  ): Promise<T> {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), 'tesla-extractor-'));
+    const tempPath = path.join(tempDir, fileName);
+    try {
+      await writeFile(tempPath, data);
+      return await fn(tempPath);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Infiere por la fecha que id debería
+   * estar publicado en la fuente.
+   */
+  abstract resolveId(): Promise<DateId>;
+
+  /**
+   * Resuelve el id de la fecha a partir de un texto
+   * @param text
+   */
+  abstract resolveIdFromText(text: string): Promise<DateId>;
+
+  /**
+   * Extrae la informacion de la fuente,
+   * la transforma y la guarda en PostgreSQL
+   */
+  async extract(): Promise<void> {
+    const { region, topic, source, fileext } = this.config;
+
+    console.log('');
+
+    if (this.config.disabled) {
+      console.log(`> ${chalk.yellow(`Extractor ${source} is disabled`)}`);
+      return;
+    }
+
+    console.log(`Running [${region}/${topic}] ${source} extractor...`);
+
+    const dateId = await this.resolveId();
+    const fileName = `${dateId.toString()}.${fileext}`;
+    const rawKey = this.getRawKey(fileName);
+
+    // Si ya tengo el fichero no hago nada
+    const exists = await this.storage.exists(rawKey);
+    if (exists) {
+      console.log(`> ${chalk.gray(`File ${rawKey} already downloaded`)}`);
+      return;
+    }
+
+    console.log('- Checking source...');
+
+    // Lo mando a descargar
+    let result: Buffer | null = null;
+    try {
+      result = await this.download(dateId);
+    } catch (error) {
+      console.error(error);
+      console.log(`> ${chalk.red(`Error downloading ${fileName}`)}`);
+
+      // Espero un segundo para que los errores
+      // se vean antes de la ejecución del siguiente extractor
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      // Salta la ejecución del extractor
+      // para no detener los demás, ahi debo revisar que le pasa
+      return;
+    }
+
+    if (result === null) {
+      console.log(`> ${chalk.yellow(`Data ${fileName} not published yet`)}`);
+      return;
+    }
+
+    // Guardo el archivo crudo en storage
+    await this.storage.put(rawKey, result);
+
+    try {
+      // Lo mando a transformar (archivo temporal en /tmp solo durante transform)
+      const fileOutputs = await this.withTempFile(
+        fileName,
+        result,
+        (tempPath) =>
+          this.transform(dateId, {
+            path: tempPath,
+            data: result,
+          })
+      );
+
+      // Lo mando a salvar en PostgreSQL
+      await this.save(dateId, fileOutputs);
+    } catch (error) {
+      // Si falla la transformación o el guardado
+      // elimino el archivo descargado
+      // para que no quede un archivo sin procesar
+      console.log('- Cleaning downloaded file...');
+      await this.storage.delete(rawKey);
+
+      // Imprimo el error
+      console.error(error);
+      console.log(`> ${chalk.red(`Error doing transformation`)}`);
+
+      // Salta la ejecución del extractor
+      // para no detener los demás, ahi debo revisar que le pasa
+      return;
+    }
+  }
+
+  /**
+   * Salvo los datos del período en PostgreSQL (idempotente por período)
+   * @param dateId
+   * @param fileOutputs
+   */
+  async save(dateId: DateId, fileOutputs: FileOuput[]): Promise<void> {
+    const schema = this.config.region;
+    const periodFilter = dateId.toPeriodFilter();
+
+    for (const fileOutput of fileOutputs) {
+      const table = this.getTableName(fileOutput.name);
+      await this.db.replacePeriod(
+        schema,
+        table,
+        periodFilter,
+        fileOutput.data,
+        fileOutput.fields
+      );
+
+      console.log(
+        `> ${chalk.green(
+          `Saved [${dateId.toString()}] ${schema}.${table} (${fileOutput.data.length} rows)`
+        )}`
+      );
+    }
+  }
+
+  /**
+   * Reindexa los datos en PostgreSQL en base a los archivos crudos en storage
+   */
+  async reindex(): Promise<Set<string>> {
+    const { region, fileext } = this.config;
+    const prefix = `${this.getStoragePrefix()}/`;
+
+    // Cargo las claves de storage
+    const keys = await this.storage.list(prefix);
+
+    // Ignore ficheros ocultos, prefijo _ o subcarpetas
+    const downloadKeys = keys.filter((key) => {
+      const relative = key.slice(prefix.length);
+      return (
+        relative.length > 0 &&
+        !relative.includes('/') &&
+        !relative.startsWith('.') &&
+        !relative.startsWith('_')
+      );
+    });
+
+    // Creo download data que tiene mas info de los archivos
+    const downloadData: { dateId: DateId; fileName: string; data: Buffer }[] =
+      [];
+    for (const key of downloadKeys) {
+      const fileName = key.slice(prefix.length);
+      const buffer = await this.storage.get(key);
+      const dateId = await this.resolveIdFromText(
+        fileName.replace(`.${fileext}`, '')
+      );
+      downloadData.push({
+        dateId,
+        fileName,
+        data: buffer,
+      });
+    }
+
+    // Ordeno los archivos por date id
+    downloadData.sort((a, b) => {
+      return a.dateId.valueOf() - b.dateId.valueOf();
+    });
+
+    // Transformo cada archivo y lo guardo
+    const truncatedTables = new Set<string>();
+    for (const download of downloadData) {
+      const { dateId, fileName, data } = download;
+
+      const outputs = await this.withTempFile(fileName, data, (tempPath) =>
+        this.transform(dateId, {
+          path: tempPath,
+          data,
+        })
+      );
+
+      // Como estoy reindexando, limpio cada tabla una sola vez antes de re-insertar
+      for (const output of outputs) {
+        if (!truncatedTables.has(output.name)) {
+          await this.db.truncateTable(region, this.getTableName(output.name));
+          truncatedTables.add(output.name);
+        }
+      }
+
+      // Guardo los registros en PostgreSQL
+      await this.save(dateId, outputs);
+    }
+
+    return truncatedTables;
+  }
+
+  /**
+   * Descarga de la fuente
+   * los datos de la fecha indicada
+   * @param dateId
+   * @returns Buffer | null si no hay datos
+   */
+  abstract download(dateId: DateId): Promise<Buffer | null>;
+
+  /**
+   * Transforma los datos descargados
+   * y retorna un arreglo de FileOuput
+   * cada FileOuput tiene el nombre del dataset
+   * y los objetos a guardar en la tabla
+   * @param dateId
+   * @param fileData
+   */
+  abstract transform(dateId: DateId, fileData: FileData): Promise<FileOuput[]>;
+
+  /**
+   * Lógica para probar el funcionamiento del extractor.
+   * Se usa principalmente para construir el extractor.
+   */
+  async debug(): Promise<void> {}
+}

@@ -1,0 +1,15 @@
+{
+  "folders": [
+    {
+      "name": "⏰ Extractor",
+      "path": "./apps/extractor/src"
+    },
+    {
+      "name": "Monorepo",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "terminal.integrated.cwd": "${workspaceFolder:Monorepo}"
+  }
+}

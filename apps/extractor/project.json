@@ -1,0 +1,104 @@
+{
+  "name": "extractor",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/extractor/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@nx/esbuild:esbuild",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "platform": "node",
+        "outputPath": "dist/apps/extractor",
+        "format": ["cjs"],
+        "bundle": false,
+        "main": "apps/extractor/src/main.ts",
+        "tsConfig": "apps/extractor/tsconfig.app.json",
+        "assets": ["apps/extractor/src/assets"],
+        "generatePackageJson": true,
+        "esbuildOptions": {
+          "sourcemap": true,
+          "outExtension": {
+            ".js": ".js"
+          }
+        }
+      },
+      "configurations": {
+        "development": {},
+        "production": {
+          "esbuildOptions": {
+            "sourcemap": false,
+            "outExtension": {
+              ".js": ".js"
+            }
+          }
+        }
+      }
+    },
+    "ensure-deps": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/ensure-local-deps.js"
+      }
+    },
+    "db-migrate": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx node-pg-migrate up -m apps/extractor/migrations"
+      }
+    },
+    "db-migrate-down": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx node-pg-migrate down -m apps/extractor/migrations"
+      }
+    },
+    "backfill": {
+      "executor": "nx:run-commands",
+      "defaultConfiguration": "local",
+      "configurations": {
+        "local": {
+          "command": "ts-node --transpile-only -O '{\"module\":\"CommonJS\",\"moduleResolution\":\"node\"}' apps/extractor/src/backfill.ts --env=local"
+        },
+        "production": {
+          "command": "ts-node --transpile-only -O '{\"module\":\"CommonJS\",\"moduleResolution\":\"node\"}' apps/extractor/src/backfill.ts --env=production"
+        }
+      }
+    },
+    "serve-node": {
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "dependsOn": ["build"],
+      "options": {
+        "buildTarget": "extractor:build",
+        "runBuildTargetDependencies": false
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "extractor:build:development"
+        },
+        "production": {
+          "buildTarget": "extractor:build:production"
+        }
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {
+          "commands": [
+            "node tools/ensure-local-deps.js",
+            "npx nx run extractor:serve-node:development"
+          ],
+          "parallel": false
+        },
+        "production": {
+          "command": "npx nx run extractor:serve-node:production"
+        }
+      }
+    }
+  }
+}
