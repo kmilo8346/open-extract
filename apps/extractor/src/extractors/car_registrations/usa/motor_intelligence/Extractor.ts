@@ -35,7 +35,7 @@ interface RawRegistrations {
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'usa',
+      scope: 'usa',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'usa'],
       source: 'motor_intelligence',

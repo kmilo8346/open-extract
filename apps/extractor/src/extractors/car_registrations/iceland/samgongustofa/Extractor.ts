@@ -18,7 +18,7 @@ interface IData {
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'iceland',
+      scope: 'iceland',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'iceland'],
       source: 'samgongustofa',

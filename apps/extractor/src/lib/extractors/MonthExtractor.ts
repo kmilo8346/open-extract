@@ -102,18 +102,19 @@ export abstract class MonthExtractor extends BaseExtractor<MonthConfig> {
       );
       const otherData: Record<string, MonthData[]> = JSON.parse(otherDataRaw);
 
+      const schema = this.getSchemaName();
       for (const key of Object.keys(otherData)) {
         const table = this.getTableName(key);
         if (!truncatedTables.has(key)) {
-          await this.db.truncateTable(this.config.region, table);
+          await this.db.truncateTable(schema, table);
           truncatedTables.add(key);
         }
         const rows = otherData[key];
-        await this.db.insertRows(this.config.region, table, rows);
+        await this.db.insertRows(schema, table, rows);
 
         console.log(
           `> ${chalk.green(
-            `Saved [${otherDatafileName}] ${this.config.region}.${table} (${rows.length} rows)`
+            `Saved [${otherDatafileName}] ${schema}.${table} (${rows.length} rows)`
           )}`
         );
       }

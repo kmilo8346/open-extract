@@ -99,7 +99,7 @@ const HTML = `<!doctype html>
 </header>
 <main>
   <aside>
-    <input type="search" id="filter" placeholder="Filter region or source..." oninput="renderSidebar()" />
+    <input type="search" id="filter" placeholder="Filter topic, scope or source..." oninput="renderSidebar()" />
     <div id="sidebar">Loading...</div>
   </aside>
   <section>
@@ -145,16 +145,17 @@ function renderSidebar() {
   const groups = {};
   for (const it of items) {
     const parts = it.name.split('/');
-    const region = parts[0] || '(root)';
-    const prefix = parts.length >= 3 ? parts.slice(0, 3).join('/') : region;
+    const topic = parts[0] || '(root)';
+    const prefix = parts.length >= 3 ? parts.slice(0, 3).join('/') : topic;
     if (q && !prefix.toLowerCase().includes(q)) continue;
-    if (!groups[region]) groups[region] = {};
-    groups[region][prefix] = (groups[region][prefix] || 0) + 1;
+    if (!groups[topic]) groups[topic] = {};
+    groups[topic][prefix] = (groups[topic][prefix] || 0) + 1;
   }
-  const html = Object.entries(groups).sort().map(([region, prefixes]) =>
-    '<div class="group"><div class="group-title">' + esc(region) + '</div>' +
+  const html = Object.entries(groups).sort().map(([topic, prefixes]) =>
+    '<div class="group"><div class="group-title">' + esc(topic) + '</div>' +
     Object.entries(prefixes).sort().map(([prefix, count]) => {
-      const label = prefix.split('/')[2] || prefix;
+      const p = prefix.split('/');
+      const label = p.length >= 3 ? p[1] + ' / ' + p[2] : prefix;
       const cls = selectedPrefix === prefix ? 'item active' : 'item';
       return '<div class="' + cls + '" data-prefix="' + esc(prefix) + '" onclick="selectPrefix(this.dataset.prefix)">' +
         '<span>' + esc(label) + '</span><span class="badge">' + count + '</span></div>';

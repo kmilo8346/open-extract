@@ -35,20 +35,23 @@ An **extractor** is the code module mapped **1-to-1 to a source**. Its responsib
 Every downloaded file is stored unmodified in Google Cloud Storage (or the local `fake-gcs-server` emulator in development) under a fixed, explicit, validated path:
 
 ```text
-{region}/{topic}/{source}/{period}.{ext}
+{topic}/{scope}/{source}/{period}.{ext}
 ```
 
+Where `topic` is the data domain (`car_registrations`, `earning_calls`, etc.) and `scope` is the entity or geography inside that topic (country/region for car registrations, company for earnings calls, etc.).
+
 Examples:
-- `germany/car_registrations/kba/2026-10.xlsx`
-- `europe/car_registrations/acea/2026-10.pdf`
-- `uk/car_registrations/smmt/2026-11.xls`
-- `uk/car_registrations/smmt_model/2026-11.json`
+- `car_registrations/germany/kba/2026-10.xlsx`
+- `car_registrations/europe/acea/2026-10.pdf`
+- `car_registrations/uk/smmt/2026-11.xls`
+- `car_registrations/uk/smmt_model/2026-11.json`
+- `earning_calls/tesla/shareholder_deck/2026-Q3.pdf`
 
 This makes it easy to audit exactly what each source published and to **reindex** data at any time without re-downloading from the internet.
 
 ### 2. Structured Data — PostgreSQL
 The outputs of `transform()` are stored in PostgreSQL following these rules:
-- **Dedicated tables per source:** each source owns its own tables instead of forcing a single global table, allowing every country/source to add new metrics in the future without affecting others.
+- **1 schema per topic, dedicated tables per `{scope}__{source}__{dataset}`:** e.g. `car_registrations.uk__smmt_model__top_10_registrations_by_model` or `earning_calls.tesla__shareholder_deck__operational_summary`. Each source owns its own tables instead of forcing a single global table, allowing every scope/source to evolve metrics without affecting others.
 - **1 source → 1 or more tables by entity:**
   - Multiple metrics for the **same entity** (e.g., per brand: total, EV, hybrid, market share) belong as columns in the **same table**.
   - Entities at **different granularities** within the same document (e.g., registrations by brand vs. by model vs. by fuel type) belong in **separate tables** associated with that source.

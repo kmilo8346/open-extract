@@ -209,7 +209,8 @@ async function run(): Promise<void> {
 
   const results: {
     source: string;
-    region: string;
+    topic: string;
+    scope: string;
     uploaded: number;
     skipped: number;
     reindexed: boolean;
@@ -218,12 +219,12 @@ async function run(): Promise<void> {
 
   try {
     for (const extractor of selected) {
-      const { region, topic, source, fileext, folders } = extractor.config;
+      const { topic, scope, source, fileext, folders } = extractor.config;
       const downloadsDir = path.join(dataPath, ...folders, '_', source);
-      const prefix = `${region}/${topic}/${source}`;
+      const prefix = `${topic}/${scope}/${source}`;
 
       console.log('');
-      console.log(chalk.bold(`==> [${region}] ${source}`));
+      console.log(chalk.bold(`==> [${topic}/${scope}] ${source}`));
 
       let uploaded = 0;
       let skipped = 0;
@@ -278,7 +279,8 @@ async function run(): Promise<void> {
 
         results.push({
           source,
-          region,
+          topic,
+          scope,
           uploaded,
           skipped,
           reindexed: !options.uploadOnly,
@@ -288,7 +290,8 @@ async function run(): Promise<void> {
         console.error(chalk.red(`    FAILED [${source}]: ${message}`));
         results.push({
           source,
-          region,
+          topic,
+          scope,
           uploaded,
           skipped,
           reindexed: false,
@@ -312,7 +315,9 @@ async function run(): Promise<void> {
   if (failed.length > 0) {
     console.error(chalk.red(`Failed (${failed.length}):`));
     for (const f of failed) {
-      console.error(chalk.red(`  - ${f.region}/${f.source}: ${f.error}`));
+      console.error(
+        chalk.red(`  - ${f.topic}/${f.scope}/${f.source}: ${f.error}`)
+      );
     }
     process.exit(1);
   }

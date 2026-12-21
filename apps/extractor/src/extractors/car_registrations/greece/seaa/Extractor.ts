@@ -14,7 +14,7 @@ const SOURCE_URL = 'https://seaa.gr/en/classifications/';
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'greece',
+      scope: 'greece',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'greece'],
       source: 'seaa',

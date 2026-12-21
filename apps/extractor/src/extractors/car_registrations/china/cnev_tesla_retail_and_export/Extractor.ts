@@ -16,7 +16,7 @@ interface IData {
 class Extractor extends CNEVExtractor {
   constructor() {
     super({
-      region: 'china',
+      scope: 'china',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'china'],
       source: 'cnev_tesla_retail_and_export',

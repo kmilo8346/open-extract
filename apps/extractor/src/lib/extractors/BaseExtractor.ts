@@ -21,8 +21,8 @@ export interface FileOuput {
 }
 
 export interface Config {
-  region: string;
   topic: ExtractorTopic;
+  scope: string;
   folders: string[];
   source: string;
   fileext: string;
@@ -80,9 +80,14 @@ export abstract class BaseExtractor<C extends Config = Config> {
   protected db: ExtractorDb;
 
   constructor(config: C) {
-    if (!SLUG_REGEX.test(config.region)) {
+    if (!SLUG_REGEX.test(config.topic)) {
       throw new Error(
-        `Invalid extractor region "${config.region}": must match ${SLUG_REGEX}`
+        `Invalid extractor topic "${config.topic}": must match ${SLUG_REGEX}`
+      );
+    }
+    if (!SLUG_REGEX.test(config.scope)) {
+      throw new Error(
+        `Invalid extractor scope "${config.scope}": must match ${SLUG_REGEX}`
       );
     }
     if (!SLUG_REGEX.test(config.source)) {
@@ -97,16 +102,20 @@ export abstract class BaseExtractor<C extends Config = Config> {
   }
 
   protected getStoragePrefix(): string {
-    const { region, topic, source } = this.config;
-    return `${region}/${topic}/${source}`;
+    const { topic, scope, source } = this.config;
+    return `${topic}/${scope}/${source}`;
   }
 
   protected getRawKey(fileName: string): string {
     return `${this.getStoragePrefix()}/${fileName}`;
   }
 
+  protected getSchemaName(): string {
+    return this.config.topic;
+  }
+
   protected getTableName(outputName: string): string {
-    return `${this.config.source}__${outputName}`;
+    return `${this.config.scope}__${this.config.source}__${outputName}`;
   }
 
   protected async withTempFile<T>(
@@ -114,7 +123,7 @@ export abstract class BaseExtractor<C extends Config = Config> {
     data: Buffer,
     fn: (tempPath: string) => Promise<T>
   ): Promise<T> {
-    const tempDir = await mkdtemp(path.join(os.tmpdir(), 'tesla-extractor-'));
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), 'open-extract-'));
     const tempPath = path.join(tempDir, fileName);
     try {
       await writeFile(tempPath, data);
@@ -141,7 +150,7 @@ export abstract class BaseExtractor<C extends Config = Config> {
    * la transforma y la guarda en PostgreSQL
    */
   async extract(): Promise<void> {
-    const { region, topic, source, fileext } = this.config;
+    const { topic, scope, source, fileext } = this.config;
 
     console.log('');
 
@@ -150,7 +159,7 @@ export abstract class BaseExtractor<C extends Config = Config> {
       return;
     }
 
-    console.log(`Running [${region}/${topic}] ${source} extractor...`);
+    console.log(`Running [${topic}/${scope}] ${source} extractor...`);
 
     const dateId = await this.resolveId();
     const fileName = `${dateId.toString()}.${fileext}`;
@@ -226,7 +235,7 @@ export abstract class BaseExtractor<C extends Config = Config> {
    * @param fileOutputs
    */
   async save(dateId: DateId, fileOutputs: FileOuput[]): Promise<void> {
-    const schema = this.config.region;
+    const schema = this.getSchemaName();
     const periodFilter = dateId.toPeriodFilter();
 
     for (const fileOutput of fileOutputs) {
@@ -251,7 +260,8 @@ export abstract class BaseExtractor<C extends Config = Config> {
    * Reindexa los datos en PostgreSQL en base a los archivos crudos en storage
    */
   async reindex(): Promise<Set<string>> {
-    const { region, fileext } = this.config;
+    const { fileext } = this.config;
+    const schema = this.getSchemaName();
     const prefix = `${this.getStoragePrefix()}/`;
 
     // Cargo las claves de storage
@@ -304,7 +314,7 @@ export abstract class BaseExtractor<C extends Config = Config> {
       // Como estoy reindexando, limpio cada tabla una sola vez antes de re-insertar
       for (const output of outputs) {
         if (!truncatedTables.has(output.name)) {
-          await this.db.truncateTable(region, this.getTableName(output.name));
+          await this.db.truncateTable(schema, this.getTableName(output.name));
           truncatedTables.add(output.name);
         }
       }

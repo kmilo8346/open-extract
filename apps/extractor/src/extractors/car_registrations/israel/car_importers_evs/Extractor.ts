@@ -16,7 +16,7 @@ const PREVIOUS_YEARS_URL =
 class Extractor extends MonthExtractor {
   constructor() {
     super({
-      region: 'israel',
+      scope: 'israel',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'israel'],
       source: 'car_importers_evs',
