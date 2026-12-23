@@ -165,7 +165,7 @@ class Extractor extends MonthExtractor {
       // Extraigo la información de la tabla
       let currentBrand: string;
       for (const cell of cells) {
-        let value = cell.data.v;
+        const value = cell.data.v;
         // Si es un string y no es un guión
         // Es una marca o un modelo
         if (typeof value === 'string' && value !== '-') {
@@ -213,7 +213,7 @@ class Extractor extends MonthExtractor {
       let currentBrand: string = null;
       let currentBrandTotal = 0;
       for (const cell of cells) {
-        let value = cell.data.v;
+        const value = cell.data.v;
         const rowIndex = cell.key.replace(/[A-Z]/g, '');
         // Si está en la columna B
         // entonces es una marca o un modelo
@@ -301,7 +301,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

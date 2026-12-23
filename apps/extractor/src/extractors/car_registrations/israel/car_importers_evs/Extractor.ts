@@ -258,7 +258,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

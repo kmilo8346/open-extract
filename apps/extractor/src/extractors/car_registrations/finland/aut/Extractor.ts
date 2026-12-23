@@ -88,7 +88,6 @@ class Extractor extends MonthExtractor {
     return outputs;
   }
 
-  async debug() {}
 
   private async getTop30RegistrationsByBrand(
     dateId: MonthDateId,
@@ -204,7 +203,7 @@ class Extractor extends MonthExtractor {
     cells = cells.slice(startPos, endPos + 1);
 
     // Extraigo los datos de la tabla
-    let raw: object[] = [];
+    const raw: object[] = [];
     for (let i = 0; i < cells.length; i += totalColumns) {
       const model = cells[i + 1].data.v;
       const registrations = cells[i + 2].data.v;

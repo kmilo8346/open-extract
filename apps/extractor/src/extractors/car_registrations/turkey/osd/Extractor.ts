@@ -138,7 +138,7 @@ class Extractor extends MonthExtractor {
     // Unifico los textos que están muy cerca
     rows = rows.map((row) => {
       const X_TOLERANCE = 2;
-      let newRow: IText[] = [];
+      const newRow: IText[] = [];
       for (let i = 0; i < row.length; i++) {
         const text = row[i];
 
@@ -194,7 +194,7 @@ class Extractor extends MonthExtractor {
             .replace(/-/g, '_');
         }, z.string()),
         registrations: z.preprocess((val: string) => {
-          let v = val.trim();
+          const v = val.trim();
           if (v === '-') {
             return undefined;
           }
@@ -236,7 +236,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

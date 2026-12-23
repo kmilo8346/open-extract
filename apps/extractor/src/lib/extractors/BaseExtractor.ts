@@ -348,5 +348,7 @@ export abstract class BaseExtractor<C extends Config = Config> {
    * Lógica para probar el funcionamiento del extractor.
    * Se usa principalmente para construir el extractor.
    */
-  async debug(): Promise<void> {}
+  async debug(): Promise<void> {
+    // Override in subclasses for local debugging.
+  }
 }

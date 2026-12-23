@@ -16,6 +16,7 @@ function loadExtractorsRecursively(dir: string) {
       loadExtractorsRecursively(fullPath);
     } else if (item === 'Extractor.ts' || item === 'Extractor.js') {
       // Si es un archivo que coincide con el patrón, cárgalo
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
       const extractor = require(fullPath).default;
       if (extractor) {
         extractors.push(extractor);

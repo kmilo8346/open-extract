@@ -118,8 +118,8 @@ class Extractor extends MonthExtractor {
       fileData.data.toString()
     );
 
-    let parseInteger = (val: string) => {
-      let value = val.trim();
+    const parseInteger = (val: string) => {
+      const value = val.trim();
       if (value === '') {
         return undefined;
       }
@@ -224,7 +224,6 @@ class Extractor extends MonthExtractor {
     }
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

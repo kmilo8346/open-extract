@@ -37,10 +37,10 @@
         }
       }
     },
-    "ensure-deps": {
+    "typecheck": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/ensure-local-deps.js"
+        "command": "npx tsc --noEmit -p apps/extractor/tsconfig.app.json"
       }
     },
     "db-migrate": {
@@ -49,54 +49,23 @@
         "command": "npx node-pg-migrate up -m apps/extractor/migrations"
       }
     },
-    "db-migrate-down": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "npx node-pg-migrate down -m apps/extractor/migrations"
-      }
-    },
-    "backfill": {
-      "executor": "nx:run-commands",
-      "defaultConfiguration": "local",
-      "configurations": {
-        "local": {
-          "command": "ts-node --transpile-only -O '{\"module\":\"CommonJS\",\"moduleResolution\":\"node\"}' apps/extractor/src/backfill.ts --env=local"
-        },
-        "production": {
-          "command": "ts-node --transpile-only -O '{\"module\":\"CommonJS\",\"moduleResolution\":\"node\"}' apps/extractor/src/backfill.ts --env=production"
-        }
-      }
-    },
-    "serve-node": {
-      "executor": "@nx/js:node",
-      "defaultConfiguration": "development",
-      "dependsOn": ["build"],
-      "options": {
-        "buildTarget": "extractor:build",
-        "runBuildTargetDependencies": false
-      },
-      "configurations": {
-        "development": {
-          "buildTarget": "extractor:build:development"
-        },
-        "production": {
-          "buildTarget": "extractor:build:production"
-        }
-      }
-    },
     "serve": {
       "executor": "nx:run-commands",
       "defaultConfiguration": "development",
+      "dependsOn": ["build"],
       "configurations": {
         "development": {
           "commands": [
             "node tools/ensure-local-deps.js",
-            "npx nx run extractor:serve-node:development"
+            "node dist/apps/extractor/main.js"
           ],
           "parallel": false
         },
         "production": {
-          "command": "npx nx run extractor:serve-node:production"
+          "command": "node dist/apps/extractor/main.js",
+          "env": {
+            "NODE_ENV": "production"
+          }
         }
       }
     }

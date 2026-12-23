@@ -28,7 +28,7 @@ class Extractor extends QuarterExtractor {
     const $ = cheerio.load(response.data);
 
     // Obtengo las filas de la tabla
-    let rows = Array.from($('.tcl-table--grouped tr'));
+    const rows = Array.from($('.tcl-table--grouped tr'));
 
     // Elimino la primera fila que es el header
     rows.shift();
@@ -144,7 +144,7 @@ class Extractor extends QuarterExtractor {
     // Armo la tabla usando las coordenadas
     const TOLERANCE = 0.048;
     const texts = page.Texts;
-    let rawTable: Text[][] = [];
+    const rawTable: Text[][] = [];
     for (let i = 0; i < texts.length; i++) {
       const text = texts[i];
 
@@ -256,7 +256,7 @@ class Extractor extends QuarterExtractor {
 
     // Valido la información con zod
     const parseIntValue = (value: string) => {
-      return parseInt(value.trim().replace(/\,/g, ''));
+      return parseInt(value.trim().replace(/,/g, ''));
     };
     const Schema = z
       .object({
@@ -339,7 +339,7 @@ class Extractor extends QuarterExtractor {
     // Armo la tabla usando las coordenadas
     const TOLERANCE = 0.048;
     const texts = page.Texts;
-    let rawTable: Text[][] = [];
+    const rawTable: Text[][] = [];
     for (let i = 0; i < texts.length; i++) {
       const text = texts[i];
 
@@ -434,10 +434,10 @@ class Extractor extends QuarterExtractor {
 
     // Valido la información con zod
     const parseIntValue = (value: string) => {
-      return parseInt(value.trim().replace(/\,/g, ''));
+      return parseInt(value.trim().replace(/,/g, ''));
     };
     const parseFloatValue = (value: string) => {
-      return parseFloat(value.trim().replace(/\,/g, '').replace(/\%/g, ''));
+      return parseFloat(value.trim().replace(/,/g, '').replace(/%/g, ''));
     };
     const Schema = z
       .object({

@@ -83,7 +83,7 @@ class Extractor extends DayExtractor {
     // Encuentro el link a descargar
     let link: string | null = null;
 
-    let textToFind = `Tabelle: Vorläufige Kfz-Neuzulassungen 1. bis ${day}. ${MONTH_MAP[month]} ${year} nach Marke (.ods)`;
+    const textToFind = `Tabelle: Vorläufige Kfz-Neuzulassungen 1. bis ${day}. ${MONTH_MAP[month]} ${year} nach Marke (.ods)`;
     links.each((_, element) => {
       const href = $(element).attr('href');
       const text = $(element).find('span.ce-uploads__text').text();
@@ -120,7 +120,7 @@ class Extractor extends DayExtractor {
     // Encuento la posicion de la celda
     // con el texto "Anteil in %"
     // de ahí en adelante empiezan los datos
-    let fieldText = 'Anteil in %';
+    const fieldText = 'Anteil in %';
     const startPos = cells.find((cell) => cell.data.w === fieldText);
 
     // Encuentro la posición de la celda
@@ -176,7 +176,6 @@ class Extractor extends DayExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

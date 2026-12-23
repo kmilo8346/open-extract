@@ -111,7 +111,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 
   private async getTableData(
     dateId: MonthDateId,

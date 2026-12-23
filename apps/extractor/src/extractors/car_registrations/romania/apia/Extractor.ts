@@ -130,7 +130,7 @@ class Extractor extends MonthExtractor {
 
     // Quito parte antes
     let foundFirst = false;
-    let startIndex = textData.findIndex((text) => {
+    const startIndex = textData.findIndex((text) => {
       if (
         decodeURIComponent(text.R[0].T).trim().toUpperCase() === 'FULL HYBRID'
       ) {
@@ -213,7 +213,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

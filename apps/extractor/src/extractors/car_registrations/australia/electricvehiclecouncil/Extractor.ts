@@ -166,7 +166,7 @@ class Extractor extends MonthExtractor {
     if (dateId.greaterOrEqualThan(new MonthDateId(2024, 11))) {
       totalColumns = 5;
     }
-    let table: Cell[][] = [];
+    const table: Cell[][] = [];
     let currentRow: Cell[] = [];
     for (let i = 0; i < cellsData.length; i++) {
       if (currentRow.length === totalColumns) {
@@ -209,7 +209,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 
   private getRegistrationsByModel(dateId: MonthDateId, table: Cell[][]) {
     const { year, month } = dateId;

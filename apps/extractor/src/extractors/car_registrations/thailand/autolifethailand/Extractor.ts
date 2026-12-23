@@ -202,7 +202,7 @@ class Extractor extends MonthExtractor {
     let rowsData: { words: Tesseract.Word[]; rectangle: Rectangle }[] = [];
     const rowsRectanglesChunks = lodash.chunk(rowsRectangles, 10);
     for (const chunk of rowsRectanglesChunks) {
-      let promises: Promise<{
+      const promises: Promise<{
         words: Tesseract.Word[];
         rectangle: Rectangle;
       }>[] = [];
@@ -266,7 +266,7 @@ class Extractor extends MonthExtractor {
     const rowsDataChunks = lodash.chunk(rowsData, 10);
     for (let i = 0; i < rowsDataChunks.length; i++) {
       const rowsData = rowsDataChunks[i];
-      let promises: Promise<void>[] = [];
+      const promises: Promise<void>[] = [];
       for (const { words, rectangle } of rowsData) {
         promises.push(
           (async () => {
@@ -454,7 +454,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

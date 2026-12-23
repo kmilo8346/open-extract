@@ -88,7 +88,7 @@ function parseArgs(argv: string[]): CliOptions {
     } else if (arg.startsWith('--data-path=')) {
       dataPath = arg.slice('--data-path='.length);
     } else if (arg === '--help' || arg === '-h') {
-      console.log(`Usage: npx nx run extractor:backfill:<local|production> -- (--source=<s1,s2> | --all) [--overwrite] [--upload-only] [--data-path=<path>]`);
+      console.log(`Usage: npx ts-node --transpile-only -O '{"module":"CommonJS","moduleResolution":"node"}' apps/extractor/src/backfill.ts --env=<local|production> (--source=<s1,s2> | --all) [--overwrite] [--upload-only] [--data-path=<path>]`);
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: "${arg}"`);

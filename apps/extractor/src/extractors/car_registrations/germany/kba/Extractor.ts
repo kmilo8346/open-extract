@@ -132,8 +132,8 @@ class Extractor extends MonthExtractor {
       }
 
       brand = dontHaveBrand ? brand : item[brandKey];
-      let model = item[modelKey];
-      let registered = item[registeredKey];
+      const model = item[modelKey];
+      const registered = item[registeredKey];
 
       // Hay un caso en que la marca
       // es el total de todas las marcas
@@ -175,7 +175,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();
