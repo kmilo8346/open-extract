@@ -8,6 +8,8 @@ Its goal is to connect to official public sources (governments, industry associa
 
 Other systems and applications will consume this platform as a **source of truth** (initially through an API and then by reacting to events whenever a source publishes new data) to build their own databases and views.
 
+**Scope boundary:** OpenExtract focuses strictly on extracting, preserving raw files, and structuring source data. Any derived generators, cross-source aggregations, analytics, or dashboards must live in separate consumer projects rather than inside OpenExtract.
+
 ---
 
 ## Key Concepts
