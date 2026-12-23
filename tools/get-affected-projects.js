@@ -48,7 +48,8 @@ function getAffectedProjects({ all, base, head }) {
 }
 
 function readManifest(project) {
-  const { root } = JSON.parse(runNx(['show', 'project', project, '--json']));
+  const projectConfig = JSON.parse(runNx(['show', 'project', project, '--json']));
+  const { root } = projectConfig;
   const manifestPath = path.resolve(root, 'manifest.yaml');
   if (!fs.existsSync(manifestPath)) return null;
 
@@ -57,7 +58,7 @@ function readManifest(project) {
     throw new Error(`Invalid manifest.yaml in "${root}": expected YAML object`);
   }
 
-  const { name, type, schedule } = manifest;
+  const { name, type, schedule, secrets = [] } = manifest;
   if (!name || typeof name !== 'string') {
     throw new Error(`Invalid manifest.yaml in "${root}": "name" is required`);
   }
@@ -69,8 +70,28 @@ function readManifest(project) {
   if (type === 'cron' && (!schedule || typeof schedule !== 'string')) {
     throw new Error(`Invalid manifest.yaml in "${root}": "schedule" is required for type "cron"`);
   }
+  if (
+    !Array.isArray(secrets) ||
+    secrets.some((s) => typeof s !== 'string' || !/^[A-Z0-9_]+$/.test(s))
+  ) {
+    throw new Error(
+      `Invalid manifest.yaml in "${root}": "secrets" must be an array of uppercase secret names`
+    );
+  }
 
-  return { project, root, name, type, schedule };
+  const has_migrations = Boolean(projectConfig.targets && projectConfig.targets['db-migrate']);
+  const secrets_flag = secrets.map((s) => `${s}=${s}:latest`).join(',');
+
+  return {
+    project,
+    root,
+    name,
+    type,
+    schedule,
+    secrets,
+    secrets_flag,
+    has_migrations,
+  };
 }
 
 function main() {

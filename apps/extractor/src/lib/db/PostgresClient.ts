@@ -32,7 +32,13 @@ export class PostgresExtractorDb implements ExtractorDb {
   private readonly pool: Pool;
 
   constructor(connectionString: string) {
-    this.pool = new Pool({ connectionString });
+    const isLocal =
+      connectionString.includes('127.0.0.1') ||
+      connectionString.includes('localhost');
+    this.pool = new Pool({
+      connectionString,
+      ssl: isLocal ? undefined : { rejectUnauthorized: false },
+    });
   }
 
   async replacePeriod(

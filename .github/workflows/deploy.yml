@@ -5,9 +5,22 @@ on:
     branches:
       - main
 
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
 concurrency:
   group: deploy-main
   cancel-in-progress: false
+
+env:
+  GCP_PROJECT_ID: open-extract-prod
+  GCP_REGION: us-central1
+  GCP_ARTIFACT_REPO: open-extract
+  GCP_WIF_PROVIDER: projects/729903723223/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+  GCP_DEPLOYER_SA: github-deployer@open-extract-prod.iam.gserviceaccount.com
+  GCP_RUNNER_SA: open-extract-runner@open-extract-prod.iam.gserviceaccount.com
 
 jobs:
   plan:
@@ -62,7 +75,75 @@ jobs:
       - name: Build ${{ matrix.target.project }}
         run: npx nx build ${{ matrix.target.project }}
 
-      - name: Deploy to Cloud Run (placeholder)
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOYER_SA }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run database migrations
+        if: ${{ matrix.target.has_migrations }}
         run: |
-          echo "Aquí vamos a desplegar el cron job '${{ matrix.target.name }}' (proyecto Nx: '${{ matrix.target.project }}') en Cloud Run."
-          echo "Schedule configurado: '${{ matrix.target.schedule }}'"
+          DATABASE_URL=$(gcloud secrets versions access latest --secret=DATABASE_URL --project="$GCP_PROJECT_ID")
+          echo "::add-mask::$DATABASE_URL"
+          DATABASE_URL="$DATABASE_URL" npx nx db-migrate "${{ matrix.target.project }}"
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push container image
+        run: |
+          IMAGE_BASE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPO}/${{ matrix.target.name }}"
+          docker build \
+            -f "${{ matrix.target.root }}/Dockerfile" \
+            -t "${IMAGE_BASE}:${GITHUB_SHA}" \
+            -t "${IMAGE_BASE}:latest" \
+            .
+          docker push "${IMAGE_BASE}:${GITHUB_SHA}"
+          docker push "${IMAGE_BASE}:latest"
+
+      - name: Deploy Cloud Run Job
+        run: |
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPO}/${{ matrix.target.name }}:${GITHUB_SHA}"
+          SECRETS_ARGS=()
+          if [ -n "${{ matrix.target.secrets_flag }}" ]; then
+            SECRETS_ARGS+=(--set-secrets="${{ matrix.target.secrets_flag }}")
+          fi
+          gcloud run jobs deploy "${{ matrix.target.name }}" \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION" \
+            --image="$IMAGE" \
+            --service-account="$GCP_RUNNER_SA" \
+            --memory=2Gi \
+            --cpu=1 \
+            --task-timeout=3600s \
+            --max-retries=1 \
+            --set-env-vars="NODE_ENV=production" \
+            "${SECRETS_ARGS[@]}"
+
+      - name: Sync Cloud Scheduler job
+        run: |
+          SCHEDULER_NAME="${{ matrix.target.name }}-schedule"
+          JOB_URI="https://run.googleapis.com/v2/projects/${GCP_PROJECT_ID}/locations/${GCP_REGION}/jobs/${{ matrix.target.name }}:run"
+          if gcloud scheduler jobs describe "$SCHEDULER_NAME" --location="$GCP_REGION" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+            gcloud scheduler jobs update http "$SCHEDULER_NAME" \
+              --project="$GCP_PROJECT_ID" \
+              --location="$GCP_REGION" \
+              --schedule="${{ matrix.target.schedule }}" \
+              --time-zone="UTC" \
+              --uri="$JOB_URI" \
+              --http-method=POST \
+              --oauth-service-account-email="$GCP_RUNNER_SA"
+          else
+            gcloud scheduler jobs create http "$SCHEDULER_NAME" \
+              --project="$GCP_PROJECT_ID" \
+              --location="$GCP_REGION" \
+              --schedule="${{ matrix.target.schedule }}" \
+              --time-zone="UTC" \
+              --uri="$JOB_URI" \
+              --http-method=POST \
+              --oauth-service-account-email="$GCP_RUNNER_SA"
+          fi
