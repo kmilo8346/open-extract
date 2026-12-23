@@ -47,7 +47,7 @@ class Extractor extends MonthExtractor {
 
     // Encuentro el link a descargar
     let link: string | null = null;
-    let textToFind = `Tabelle: Fahrzeug-Neuzulassungen Jänner bis ${MONTH_MAP[month]} ${year} (.ods)`;
+    const textToFind = `Tabelle: Fahrzeug-Neuzulassungen Jänner bis ${MONTH_MAP[month]} ${year} (.ods)`;
     links.each((_, element) => {
       const href = $(element).attr('href');
       const text = $(element).find('span.ce-uploads__text').text();
@@ -115,7 +115,7 @@ class Extractor extends MonthExtractor {
     // Encuentro la posición de la celda
     // con el titulo de Marke/Type
     // y elimino las celdas anteriores
-    let tableHeader = 'Marke/Type';
+    const tableHeader = 'Marke/Type';
     const startPos = cells.find((cell) => cell.data.w === tableHeader);
     if (!startPos) {
       throw new Error(`${tableHeader} not found`);
@@ -126,7 +126,7 @@ class Extractor extends MonthExtractor {
     //con el texto "Pkw mit Elektroantrieb insgesamt"
     // este sería el fin de la tabla
     // y elimino las celdas después de esta
-    let fieldText = 'Pkw mit Elektroantrieb insgesamt';
+    const fieldText = 'Pkw mit Elektroantrieb insgesamt';
     const endPos = cells.find((cell) => cell.data.w === fieldText);
     if (!endPos) {
       throw new Error(`${fieldText} text not found`);

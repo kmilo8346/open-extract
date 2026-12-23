@@ -164,7 +164,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 
   private async donwloadZip(dateId: MonthDateId): Promise<Buffer | null> {
     const { year, month } = dateId;

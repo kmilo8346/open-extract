@@ -111,7 +111,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 
   private async checkIfDataIsPublished(dateId: MonthDateId): Promise<boolean> {
     let result = false;
@@ -139,7 +138,8 @@ class Extractor extends MonthExtractor {
       await this.selectSelectors(page, dateId);
 
       result = true;
-    } catch (error) {
+    } catch {
+      result = false;
     } finally {
       // Cierro el navegador
       await browser.close();
@@ -314,10 +314,10 @@ class Extractor extends MonthExtractor {
       const registrationsElements = chart.querySelectorAll(totalSelector);
 
       // Recorre las marcas y los totales, y los guarda en result
-      let result: object[] = [];
+      const result: object[] = [];
       brandElements.forEach((brandElement, index) => {
-        let brand = brandElement.textContent;
-        let registrations =
+        const brand = brandElement.textContent;
+        const registrations =
           registrationsElements[index].getAttribute('aria-label');
         result.push({ brand, registrations });
       });
@@ -386,10 +386,10 @@ class Extractor extends MonthExtractor {
       const registrationsElements = chart.querySelectorAll(totalSelector);
 
       // Recorre los models y los totales, y los guarda en result
-      let result: object[] = [];
+      const result: object[] = [];
       modelElements.forEach((modelElement, index) => {
-        let model = modelElement.textContent;
-        let registrations =
+        const model = modelElement.textContent;
+        const registrations =
           registrationsElements[index].getAttribute('aria-label');
         result.push({ model, registrations });
       });

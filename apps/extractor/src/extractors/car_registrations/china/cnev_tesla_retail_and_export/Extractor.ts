@@ -143,7 +143,6 @@ class Extractor extends CNEVExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

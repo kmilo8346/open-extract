@@ -70,7 +70,7 @@ class Extractor extends MonthExtractor {
         const $ = cheerio.load(response.data);
 
         // Busco los links dentro de div .unrae_art_box
-        let hrefs: string[] = [];
+        const hrefs: string[] = [];
         $(`.unrae_art_box a`).each((_, element) => {
           const href = $(element).attr('href') || '';
           hrefs.push(href);
@@ -211,7 +211,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

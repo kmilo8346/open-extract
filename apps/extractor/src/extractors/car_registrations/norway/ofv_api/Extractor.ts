@@ -95,7 +95,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 
   private transformRows(
     dateId: MonthDateId,

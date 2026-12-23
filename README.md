@@ -36,12 +36,12 @@ DEBUG_EXTRACTOR=smmt_model npx nx serve extractor
 To upload raw files from a local `tesla-data` checkout into GCS and rebuild PostgreSQL tables via `reindex()`:
 
 ```bash
-# Local environment (default configuration, refuses production variables)
-npx nx backfill extractor -- --all
-npx nx backfill extractor -- --source=smmt_model
+# Local environment (default, refuses production variables)
+npx ts-node --transpile-only -O '{"module":"CommonJS","moduleResolution":"node"}' apps/extractor/src/backfill.ts --env=local --all
+npx ts-node --transpile-only -O '{"module":"CommonJS","moduleResolution":"node"}' apps/extractor/src/backfill.ts --env=local --source=smmt_model
 
 # Production environment (loads .env.production and requires GCS_BUCKET + DATABASE_URL)
-npx nx run extractor:backfill:production -- --all
+npx ts-node --transpile-only -O '{"module":"CommonJS","moduleResolution":"node"}' apps/extractor/src/backfill.ts --env=production --all
 ```
 
 Optional flags: `--overwrite`, `--upload-only`, `--data-path=../tesla-data`.

@@ -55,7 +55,7 @@ class Extractor extends MonthExtractor {
     }
 
     // Parseo el HTML
-    let $ = cheerio.load(response.data);
+    const $ = cheerio.load(response.data);
 
     let downloadUrl: string = null;
     const items = Array.from($('.content-view-line'));
@@ -114,8 +114,8 @@ class Extractor extends MonthExtractor {
     // Extraigo los datos de la tabla
     // Siempre hay un texto que puede ser de marca o modelo
     // luego sigue el número de registros y el porcentaje
-    let by_brand: object[] = [];
-    let by_model: object[] = [];
+    const by_brand: object[] = [];
+    const by_model: object[] = [];
     let isBrand = false;
     for (let i = 0; i < cells.length; i++) {
       let value = cells[i].data.w;
@@ -208,7 +208,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

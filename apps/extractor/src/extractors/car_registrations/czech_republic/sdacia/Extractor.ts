@@ -33,7 +33,7 @@ class Extractor extends MonthExtractor {
 
     // Encuentro el link a descargar
     let link: string | null = null;
-    let textToFind = `${year}-${month}.monthly.EN.xlsx`;
+    const textToFind = `${year}-${month}.monthly.EN.xlsx`;
 
     links.each((_, element) => {
       const href = $(element).attr('href');
@@ -68,7 +68,6 @@ class Extractor extends MonthExtractor {
     return [byBrand, byModel];
   }
 
-  async debug() {}
 
   private getRegistrationsByBrand = async (
     dateId: MonthDateId,
@@ -104,7 +103,7 @@ class Extractor extends MonthExtractor {
     cells = cells.slice(startPos, endPos);
 
     // Extraigo los datos de la tabla
-    let raw: object[] = [];
+    const raw: object[] = [];
     for (let i = 0; i < cells.length; i += 9) {
       const brand = cells[i].data.v;
       const registrations = cells[i + 1].data.v;
@@ -177,7 +176,7 @@ class Extractor extends MonthExtractor {
     cells = cells.slice(startPos, endPos);
 
     // Extraigo los datos de la tabla
-    let raw: object[] = [];
+    const raw: object[] = [];
     for (let i = 0; i < cells.length; i += 9) {
       const model = cells[i].data.v;
       const registrations = cells[i + 1].data.v;

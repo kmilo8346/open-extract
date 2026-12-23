@@ -253,7 +253,7 @@ class Extractor extends MonthExtractor {
 
     // Creo rows por las coordenadas
     const TOLERANCE = 0.036;
-    let rows: Text[][] = [];
+    const rows: Text[][] = [];
     for (let i = 0; i < cells.length; i++) {
       const cell = cells[i];
 
@@ -381,7 +381,7 @@ class Extractor extends MonthExtractor {
     // La tabla tiene 13 columnas asi
     // que separo por cada 13 cells para fomar los rows
     const totalColumns = 13;
-    let rows: Text[][] = [];
+    const rows: Text[][] = [];
     let currentRow: Text[] = [];
     for (let i = 0; i < cells.length; i++) {
       currentRow.push(cells[i]);
@@ -394,7 +394,7 @@ class Extractor extends MonthExtractor {
     // Creo grupos de rows que pertenecen a un clasificación
     // esto lo hago identificando si hay un row que la primera celda
     // el texto termina con "Total (Autobase)"
-    let groups: Text[][][] = [];
+    const groups: Text[][][] = [];
     let currentGroup: Text[][] = [];
     for (const row of rows) {
       if (decodeURIComponent(row[0].R[0].T).endsWith('Total (Autobase)')) {
@@ -479,7 +479,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

@@ -80,7 +80,6 @@ class Extractor extends MonthExtractor {
     return outputs;
   }
 
-  async debug() {}
 
   private downloadTopRegistrationsByBrand = async (
     dateId: MonthDateId

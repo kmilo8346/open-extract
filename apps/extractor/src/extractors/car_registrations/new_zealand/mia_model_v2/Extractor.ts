@@ -116,7 +116,7 @@ class Extractor extends MonthExtractor {
     const endIndex = cells.findIndex((cell) => {
       return cell.key === '!margins';
     });
-    let data = cells.slice(startIndex + 8 + 1, endIndex);
+    const data = cells.slice(startIndex + 8 + 1, endIndex);
 
     // Schema para validar los datos
     const Schema = z
@@ -158,7 +158,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();

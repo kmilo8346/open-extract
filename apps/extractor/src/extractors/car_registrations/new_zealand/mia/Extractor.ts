@@ -114,7 +114,7 @@ class Extractor extends MonthExtractor {
 
     // Creo rows por las coordenadas
     const TOLERANCE = 0.036;
-    let rows: Text[][] = [];
+    const rows: Text[][] = [];
     for (let i = 0; i < cells.length; i++) {
       const text = cells[i];
 
@@ -208,7 +208,6 @@ class Extractor extends MonthExtractor {
     ];
   }
 
-  async debug() {}
 }
 
 export default new Extractor();
