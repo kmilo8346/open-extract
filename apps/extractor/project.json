@@ -62,7 +62,10 @@
           "parallel": false
         },
         "production": {
-          "command": "node dist/apps/extractor/main.js"
+          "command": "node dist/apps/extractor/main.js",
+          "env": {
+            "NODE_ENV": "production"
+          }
         }
       }
     }
