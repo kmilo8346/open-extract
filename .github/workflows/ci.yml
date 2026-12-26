@@ -37,5 +37,11 @@ jobs:
       - name: Typecheck affected projects
         run: npx nx affected -t typecheck
 
+      - name: Typecheck tooling scripts
+        run: npx tsc -p tools/tsconfig.json --noEmit
+
+      - name: Validate project manifests
+        run: node tools/get-affected-projects.ts --all
+
       - name: Build affected projects
         run: npx nx affected -t build
