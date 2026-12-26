@@ -1,10 +1,10 @@
 TODO: 
    [] Separar los extractores de la data
    [] Nuevo source para Australia
-   [] Chile transformer
    [] Nuevo source para Thailandia
 
 LISTO:
+   [X] Chile transformer (anac_informe_automotor)
    [X] Agregar mas data de China (export, wholesale)
    [X] Corregir error con usa
    [X] Corregir error con uk
