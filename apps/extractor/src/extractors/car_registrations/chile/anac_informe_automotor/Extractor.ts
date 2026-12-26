@@ -243,16 +243,18 @@ class Extractor extends MonthExtractor {
           continue;
         }
 
-        const articleText = normalizeText($article.text());
+        const titleText =
+          normalizeText($article.find('.titulo, h1, h2, h3').first().text()) ||
+          pdfLink.text;
         if (
-          !articleText.includes('MERCADO AUTOMOTOR') ||
-          articleText.includes('BAJAS EMISIONES') ||
-          articleText.includes('CERO Y BAJAS')
+          !titleText.includes('MERCADO AUTOMOTOR') ||
+          titleText.includes('BAJAS EMISIONES') ||
+          titleText.includes('CERO Y BAJAS')
         ) {
           continue;
         }
 
-        if (targetPattern.test(articleText)) {
+        if (targetPattern.test(titleText)) {
           return pdfLink.href;
         }
       }
