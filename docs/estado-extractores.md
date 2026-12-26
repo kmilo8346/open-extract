@@ -10,6 +10,7 @@ Cómo reparar: `.agents/skills/reparar-extractor/SKILL.md`.
 | Austria       | statistik_provisional, statistik_total                             | Pendiente | 2025-04 / 2025-03        |                                                                                         |
 | Bélgica       | febiac                                                             | Listo     | 2026-10                  | extractors #1, data #1                                                                  |
 | Chequia       | sdacia                                                             | Listo     | 2026-10                  | data #2, #3                                                                             |
+| Chile         | anac_informe_automotor                                             | Listo     | 2026-11                  | 2023-01..2026-11 (47 meses, 3.292 filas); pendiente futuro: `anac_informe_bajas_emisiones` |
 | China         | cnev_tesla_export, cnev_tesla_retail, cnev_tesla_retail_and_export | Pendiente | 2025-03                  | requiere `CNEV_DATA_USERNAME` / `CNEV_DATA_PASSWORD`                                    |
 | Corea del Sur | kaida                                                              | Listo     | 2026-10                  | data #7                                                                                 |
 | Dinamarca     | mobility                                                           | Pendiente | 2025-03                  | diagnóstico inicial: extractor roto                                                     |
