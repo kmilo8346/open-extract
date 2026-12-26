@@ -26,21 +26,33 @@ class Extractor extends MonthExtractor {
     });
   }
 
-  private fetchUrl(url: string, config?: AxiosRequestConfig) {
+  private async fetchUrl(url: string, config?: AxiosRequestConfig) {
     const proxyUrl = process.env['PROXY_URL'];
     if (!proxyUrl) {
       return axios.get(url, config);
     }
 
     const proxyToken = process.env['PROXY_TOKEN'];
-    return axios.get(proxyUrl, {
-      ...config,
-      params: { ...config?.params, url },
-      headers: {
-        ...config?.headers,
-        ...(proxyToken ? { 'X-Proxy-Token': proxyToken } : {}),
-      },
-    });
+    try {
+      return await axios.get(proxyUrl, {
+        ...config,
+        params: { ...config?.params, url },
+        headers: {
+          ...config?.headers,
+          ...(proxyToken ? { 'X-Proxy-Token': proxyToken } : {}),
+        },
+      });
+    } catch (error) {
+      const status = axios.isAxiosError(error)
+        ? error.response?.status
+        : undefined;
+      const reason = status
+        ? `HTTP ${status}`
+        : error instanceof Error
+        ? error.message
+        : String(error);
+      throw new Error(`Proxy request failed for ${url}: ${reason}`);
+    }
   }
 
   async download(dateId: MonthDateId): Promise<Buffer | null> {
