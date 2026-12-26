@@ -48,7 +48,7 @@ jobs:
 
       - name: Get affected projects grouped by manifest type
         id: affected
-        run: node tools/get-affected-projects.js
+        run: node tools/get-affected-projects.ts
 
   deploy-cron:
     name: Deploy cron (${{ matrix.target.name }})
@@ -132,7 +132,7 @@ jobs:
             gcloud scheduler jobs update http "$SCHEDULER_NAME" \
               --project="$GCP_PROJECT_ID" \
               --location="$GCP_REGION" \
-              --schedule="${{ matrix.target.schedule }}" \
+              --schedule="${{ matrix.target.settings.schedule }}" \
               --time-zone="UTC" \
               --uri="$JOB_URI" \
               --http-method=POST \
@@ -141,7 +141,7 @@ jobs:
             gcloud scheduler jobs create http "$SCHEDULER_NAME" \
               --project="$GCP_PROJECT_ID" \
               --location="$GCP_REGION" \
-              --schedule="${{ matrix.target.schedule }}" \
+              --schedule="${{ matrix.target.settings.schedule }}" \
               --time-zone="UTC" \
               --uri="$JOB_URI" \
               --http-method=POST \

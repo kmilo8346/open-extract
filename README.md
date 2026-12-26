@@ -6,7 +6,7 @@ Domain-agnostic public data extraction platform that downloads raw files from of
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24+
 - Docker & Docker Compose
 
 ### 1. Start local dependencies

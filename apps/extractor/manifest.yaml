@@ -1,6 +1,7 @@
 name: extractor
 type: cron
-schedule: "0 6 * * *"
 secrets:
   - DATABASE_URL
   - GCS_BUCKET
+settings:
+  schedule: "0 6 * * *"
