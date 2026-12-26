@@ -3,5 +3,7 @@ type: cron
 secrets:
   - DATABASE_URL
   - GCS_BUCKET
+  - PROXY_URL
+  - PROXY_TOKEN
 settings:
   schedule: "0 6 * * *"
