@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { AxiosRequestConfig } from 'axios';
 import z from 'zod';
 import {
   FileData,
@@ -26,11 +26,28 @@ class Extractor extends MonthExtractor {
     });
   }
 
+  private fetchUrl(url: string, config?: AxiosRequestConfig) {
+    const proxyUrl = process.env['PROXY_URL'];
+    if (!proxyUrl) {
+      return axios.get(url, config);
+    }
+
+    const proxyToken = process.env['PROXY_TOKEN'];
+    return axios.get(proxyUrl, {
+      ...config,
+      params: { ...config?.params, url },
+      headers: {
+        ...config?.headers,
+        ...(proxyToken ? { 'X-Proxy-Token': proxyToken } : {}),
+      },
+    });
+  }
+
   async download(dateId: MonthDateId): Promise<Buffer | null> {
     const { year, month } = dateId;
 
     // Obtengo el html de la página que contiene los documentos
-    const response = await axios.get(
+    const response = await this.fetchUrl(
       SOURCE_URL.replace('{YEAR}', year.toString())
     );
     const $ = cheerio.load(response.data);
@@ -60,7 +77,7 @@ class Extractor extends MonthExtractor {
     }
 
     // Descargo el archivo
-    const fileContent = await axios(downloadLink, {
+    const fileContent = await this.fetchUrl(downloadLink, {
       responseType: 'arraybuffer',
     });
 
