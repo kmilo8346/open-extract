@@ -1,5 +1,6 @@
 import z from 'zod';
 import axios from 'axios';
+import * as cheerio from 'cheerio';
 import PDFParser, { Output, Text } from 'pdf2json';
 import {
   FileData,
@@ -8,7 +9,7 @@ import {
   MonthExtractor,
 } from '../../../../lib';
 
-const SOURCE_URL = 'https://www.bovag.nl/pers/cijfers';
+const SOURCE_URL = 'https://www.bovag.nl/cijfers/verkoopcijfers-personenautos';
 
 class Extractor extends MonthExtractor {
   constructor() {
@@ -38,20 +39,36 @@ class Extractor extends MonthExtractor {
       11: 'november',
       12: 'december',
     };
-    const expectedTitle = `Autoverkopen ${monthMap[month]} ${year}`;
+    const expectedTitle = `Autoverkopen - ${monthMap[month]} ${year}`;
+    const normalizeLabel = (value: string) =>
+      value.replace(/\s*-\s*/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const expectedNormalized = normalizeLabel(`Download ${expectedTitle}`);
 
-    // La lista desplegable de la página ya no muestra los meses antiguos,
-    // pero el html trae los datos de todas las descargas
-    // con su url y su título, por ejemplo:
-    // "url":"https://cdn.sanity.io/...pdf"},"originalFilename":"..."},"title":"Autoverkopen mei 2025"
-    const response = await axios.get(SOURCE_URL);
-    const downloadRegex =
-      /"url":"(https:\/\/[^"]+?\.pdf)"\},"originalFilename":"(?:[^"\\]|\\.)*"\},"title":"([^"]+)"/g;
+    const response = await axios.get<string>(SOURCE_URL);
+    const $ = cheerio.load(response.data);
+
+    let totalPdfLinks = 0;
     const urls = new Set<string>();
-    for (const match of (response.data as string).matchAll(downloadRegex)) {
-      if (match[2] === expectedTitle) {
-        urls.add(match[1]);
+    $('a[href]').each((_, el) => {
+      const href = $(el).attr('href');
+      const ariaLabel = $(el).attr('aria-label');
+      if (!href || !ariaLabel || !/\.pdf(?:\?|$)/i.test(href)) {
+        return;
       }
+
+      const normalized = normalizeLabel(ariaLabel);
+      if (!normalized.startsWith('download autoverkopen ')) {
+        return;
+      }
+
+      totalPdfLinks++;
+      if (normalized === expectedNormalized) {
+        urls.add(new URL(href, SOURCE_URL).toString());
+      }
+    });
+
+    if (totalPdfLinks === 0) {
+      throw new Error(`No Autoverkopen PDF links found on ${SOURCE_URL}`);
     }
 
     // Informo que no hay datos para descargar
@@ -62,11 +79,11 @@ class Extractor extends MonthExtractor {
       throw new Error(`More than one file found for "${expectedTitle}"`);
     }
 
-    const fileContent = await axios([...urls][0], {
+    const fileContent = await axios.get<ArrayBuffer>([...urls][0], {
       responseType: 'arraybuffer',
     });
 
-    return fileContent.data;
+    return Buffer.from(fileContent.data);
   }
 
   async transform(
