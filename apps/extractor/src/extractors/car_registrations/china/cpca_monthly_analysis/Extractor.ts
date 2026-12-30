@@ -61,7 +61,7 @@ function normalizeArticleText(html: string): string {
 function extractNameUnitPairs(text: string): Array<{ name: string; units: number }> {
   const pairs: Array<{ name: string; units: number }> = [];
   const regex =
-    /([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5 \-.+]*?)\s*(?:销量|达到|为)?\s*[（(:：]?\s*(\d+(?:\s*,\s*\d+)*)\s*[辆台][）)]?/g;
+    /([A-Za-z0-9\u4e00-\u9fa5](?:[A-Za-z0-9\u4e00-\u9fa5 \-.+]|[（(][\u4e00-\u9fa5]+[）)])*?)\s*(?:销量|达到|为)?\s*[（(:：]?\s*(\d+(?:\s*,\s*\d+)*)\s*[辆台][）)]?/g;
 
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
@@ -71,7 +71,10 @@ function extractNameUnitPairs(text: string): Array<{ name: string; units: number
       /^(?:其中|包括|以及|和|与|及|还有|分别是|企业是|品牌是|的是|厂商是|优秀的企业是|有\d+个)[：:，,、\s]*/,
       ''
     );
-    name = name.replace(/\s+/g, ' ').trim();
+    name = name
+      .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5（(])/g, '$1$2')
+      .replace(/\s+/g, ' ')
+      .trim();
     let numStr = match[2].replace(/\s+/g, '');
     // Handle CPCA typos where a model's trailing digits are glued to a comma-formatted count
     // (e.g. "长安CS7524,356辆" -> name="长安CS75", units=24356).

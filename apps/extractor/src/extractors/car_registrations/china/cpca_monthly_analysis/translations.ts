@@ -70,6 +70,7 @@ const MANUFACTURER_TRANSLATIONS: Record<string, string> = {
   赛力斯: 'Seres',
   赛力斯汽车: 'Seres',
   赛力斯汽车湖北: 'Seres Hubei',
+  '赛力斯汽车（湖北）': 'Seres Hubei',
   赛力斯湖北: 'Seres Hubei',
   长城汽车: 'Great Wall Motor',
   长安汽车: 'Changan Auto',
