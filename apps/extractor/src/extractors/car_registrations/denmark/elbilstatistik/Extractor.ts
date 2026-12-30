@@ -270,7 +270,18 @@ class Extractor extends MonthExtractor {
     const monthJson = await fetchJsonWithRetry(monthUrl, period);
     const monthParsed = ApiResponseSchema(MonthRowSchema).parse(monthJson);
 
+    if (monthParsed.rows.length !== monthParsed.total_rows) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period} ${monthUrl}: truncated month rows (${monthParsed.rows.length}/${monthParsed.total_rows})`
+      );
+    }
+
     if (monthParsed.rows.length === 0) {
+      if (monthParsed.totals.total > 0) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period} ${monthUrl}: empty month rows with non-zero totals (${monthParsed.totals.total})`
+        );
+      }
       return null;
     }
 
