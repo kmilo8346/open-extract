@@ -1,5 +1,3 @@
-import axios from 'axios';
-import * as cheerio from 'cheerio';
 import PDFParser, { Output, Text } from 'pdf2json';
 import z from 'zod';
 import {
@@ -8,8 +6,10 @@ import {
   MonthDateId,
   MonthExtractor,
 } from '../../../../lib';
+import { downloadUnraePdf } from '../unraeClient';
 
-const SOURCE_URL = 'https://unrae.it/dati-statistici/immatricolazioni?page=1';
+const ITALIAN_INT_REGEX = /^\d+(?:\.\d{3})*$/;
+const ITALIAN_FLOAT_REGEX = /^\d+(?:,\d+)?$/;
 
 class Extractor extends MonthExtractor {
   constructor() {
@@ -18,75 +18,18 @@ class Extractor extends MonthExtractor {
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'italy'],
       source: 'unrae_brand',
-      disabled: true,
       fileext: 'pdf',
     });
   }
 
   async download(dateId: MonthDateId): Promise<Buffer | null> {
-    const { year, month } = dateId;
-    const html = await axios.get(SOURCE_URL);
-    const $ = cheerio.load(html.data);
-
-    // Extraigo los links de la primera página
-    const mainLinks: { text: string; href: string }[] = [];
-    $(`.cat_art_container a`).each((_, element) => {
-      const text = $(element).text().trim();
-      const href = $(element).attr('href') || '';
-      mainLinks.push({ text, href });
+    return downloadUnraePdf({
+      year: dateId.year,
+      month: dateId.month,
+      matchTitle: (title, monthName, year) =>
+        title ===
+        `IMMATRICOLAZIONI DI AUTOVETTURE PER MARCA - ${monthName} ${year}`,
     });
-
-    // Busco el download link
-    // Lo primero es q encuentro el link de la página principal
-    // y cuando lo encuentre abro ese link para obtener
-    // el link de descarga
-    let downloadLink: string | null = null;
-    const MONHT_MAP = {
-      1: 'GENNAIO',
-      2: 'FEBBRAIO',
-      3: 'MARZO',
-      4: 'APRILE',
-      5: 'MAGGIO',
-      6: 'GIUGNO',
-      7: 'LUGLIO',
-      8: 'AGOSTO',
-      9: 'SETTEMBRE',
-      10: 'OTTOBRE',
-      11: 'NOVEMBRE',
-      12: 'DICEMBRE',
-    };
-    // Importante acá se usan un guion largo –
-    const mainLinkText = `IMMATRICOLAZIONI DI AUTOVETTURE PER MARCA – ${MONHT_MAP[month]} ${year}`;
-    for (let i = 0; i < mainLinks.length; i++) {
-      const mainLink = mainLinks[i];
-      if (mainLink.text.trim().toUpperCase() === mainLinkText) {
-        const response = await axios.get(mainLink.href);
-        const $ = cheerio.load(response.data);
-
-        // Busco los links dentro de div .unrae_art_box
-        const hrefs: string[] = [];
-        $(`.unrae_art_box a`).each((_, element) => {
-          const href = $(element).attr('href') || '';
-          hrefs.push(href);
-        });
-
-        // Me quedo con el segundo link encontrado
-        // que es el que tiene el pdf
-        downloadLink = hrefs[1];
-        break;
-      }
-    }
-
-    // Informo que no se encontró el link
-    if (!downloadLink) {
-      return null;
-    }
-
-    const fileContent = await axios(downloadLink, {
-      responseType: 'arraybuffer',
-    });
-
-    return fileContent.data;
   }
 
   async transform(
@@ -135,8 +78,38 @@ class Extractor extends MonthExtractor {
       return row.sort((a, b) => a.x - b.x);
     });
 
-    // Me quedo solo con los rows de 11 columnas
-    rows = rows.filter((row) => row.length === 11);
+    // Acepta tablas de 11 columnas (mes + YTD) y de 6 columnas (solo mes, desde enero 2026).
+    // Las filas sin dígitos (encabezados) se descartan; las filas con dígitos
+    // en formato inesperado lanzan error para no perder datos en silencio.
+    const invalidRows: string[] = [];
+    rows = rows.filter((row) => {
+      if (row.length !== 11 && row.length !== 6) {
+        return false;
+      }
+      const regText = decodeURIComponent(row[1].R[0].T).trim();
+      const shareText = decodeURIComponent(row[4].R[0].T).trim();
+      const isValid =
+        ITALIAN_INT_REGEX.test(regText) && ITALIAN_FLOAT_REGEX.test(shareText);
+      if (!isValid && (/\d/.test(regText) || /\d/.test(shareText))) {
+        const brandText = decodeURIComponent(row[0].R[0].T).trim();
+        invalidRows.push(
+          `brand="${brandText}" registrations="${regText}" market_share="${shareText}"`
+        );
+      }
+      return isValid;
+    });
+
+    if (invalidRows.length > 0) {
+      throw new Error(
+        `unrae_brand ${dateId.year}-${dateId.month}: ${invalidRows.length} fila(s) con formato numérico inesperado: ${invalidRows.join('; ')}`
+      );
+    }
+
+    if (rows.length === 0) {
+      throw new Error(
+        `unrae_brand ${dateId.year}-${dateId.month}: no se encontraron filas de marcas en el PDF`
+      );
+    }
 
     // Valido datos con zod
     const Schema = z

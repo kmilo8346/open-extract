@@ -1,5 +1,3 @@
-import axios from 'axios';
-import * as cheerio from 'cheerio';
 import PDFParser, { Output, Text } from 'pdf2json';
 import z from 'zod';
 import {
@@ -8,8 +6,7 @@ import {
   MonthDateId,
   MonthExtractor,
 } from '../../../../lib';
-
-const SOURCE_URL = 'https://unrae.it/dati-statistici/immatricolazioni?page=1';
+import { downloadUnraePdf } from '../unraeClient';
 
 class Extractor extends MonthExtractor {
   constructor() {
@@ -18,89 +15,17 @@ class Extractor extends MonthExtractor {
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'italy'],
       source: 'unrae',
-      disabled: true,
       fileext: 'pdf',
     });
   }
 
   async download(dateId: MonthDateId): Promise<Buffer | null> {
-    const html = await axios.get(SOURCE_URL);
-    const $ = cheerio.load(html.data);
-
-    // Extraigo los links de la primera página
-    let links: { text: string; href: string }[] = [];
-    $(`.cat_art_container a`).each((_, element) => {
-      const text = $(element).text().trim();
-      const href = $(element).attr('href') || '';
-      links.push({ text, href });
+    return downloadUnraePdf({
+      year: dateId.year,
+      month: dateId.month,
+      matchTitle: (title, monthName, year) =>
+        title === `IMMATRICOLAZIONI BEV PER MODELLO - ${monthName} ${year}`,
     });
-
-    // Me quedo solo el link que me intersa que empiezan con
-    // Immatricolazioni BEV per modello - Agosto 2024
-    links = links.filter((link) => {
-      return link.text.startsWith('Immatricolazioni BEV per modello');
-    });
-
-    // Mapeo los links para poder comparar
-    const months = [
-      'GENNAIO',
-      'FEBBRAIO',
-      'MARZO',
-      'APRILE',
-      'MAGGIO',
-      'GIUGNO',
-      'LUGLIO',
-      'AGOSTO',
-      'SETTEMBRE',
-      'OTTOBRE',
-      'NOVEMBRE',
-      'DICEMBRE',
-    ];
-    const mappedLinks = await Promise.all(
-      links.map(async (link, index) => {
-        const parts = link.text.split('-')[1].trim().split(' ');
-        const month = months.indexOf(parts[0].toUpperCase()) + 1;
-        const year = parseInt(parts[1]);
-
-        // La url que aparece en la página
-        // no es la misma que la que se descarga
-        // Tengo q abrir esa página y extraer el link
-
-        const response = await axios.get(link.href);
-        const $ = cheerio.load(response.data);
-
-        // Busco los links dentro de div .unrae_art_box
-        const hrefs: string[] = [];
-        $(`.unrae_art_box a`).each((_, element) => {
-          const href = $(element).attr('href') || '';
-          hrefs.push(href);
-        });
-
-        // Me quedo con el segundo link encontrado
-        // que es el que tiene el pdf
-        return {
-          url: hrefs[1],
-          year,
-          month,
-        };
-      })
-    );
-
-    // Busco el link que corresponde al mes y año
-    const link = mappedLinks.find(
-      (link) => link.year === dateId.year && link.month === dateId.month
-    );
-
-    // Informo que no se encontró el link
-    if (!link) {
-      return null;
-    }
-
-    const fileContent = await axios(link.url, {
-      responseType: 'arraybuffer',
-    });
-
-    return fileContent.data;
   }
 
   async transform(
