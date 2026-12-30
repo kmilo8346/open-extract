@@ -36,83 +36,83 @@ const MONTH_NAME_TO_NUM: Record<string, number> = Object.fromEntries(
 const INT_REGEX = /^-?(?:\d{1,3}(?:,\d{3})*|\d+)$/;
 
 const WAYBACK_URLS: Record<string, string> = {
-  '2026_10':
+  '2026-10':
     'https://web.archive.org/web/20261105091008id_/https://motorintelligence.com/',
-  '2026_9':
+  '2026-09':
     'https://web.archive.org/web/20261002131302id_/https://motorintelligence.com/',
-  '2026_8':
+  '2026-08':
     'https://web.archive.org/web/20260908072138id_/https://motorintelligence.com/',
-  '2026_7':
+  '2026-07':
     'https://web.archive.org/web/20260815122659id_/http://motorintelligence.com/',
-  '2026_6':
+  '2026-06':
     'https://web.archive.org/web/20260722111511id_/http://www.motorintelligence.com/',
-  '2026_5':
+  '2026-05':
     'https://web.archive.org/web/20260614001618id_/http://motorintelligence.com/',
-  '2026_4':
+  '2026-04':
     'https://web.archive.org/web/20260521160550id_/https://motorintelligence.com/',
-  '2026_3':
+  '2026-03':
     'https://web.archive.org/web/20260426091014id_/http://www.motorintelligence.com/',
-  '2026_2':
+  '2026-02':
     'https://web.archive.org/web/20260315012908id_/http://motorintelligence.com/',
-  '2026_1':
+  '2026-01':
     'https://web.archive.org/web/20260216084849id_/http://www.motorintelligence.com/',
-  '2025_12':
+  '2025-12':
     'https://web.archive.org/web/20260130110752id_/http://www.motorintelligence.com/',
-  '2025_11':
+  '2025-11':
     'https://web.archive.org/web/20251210200145id_/http://motorintelligence.com/',
-  '2025_10':
+  '2025-10':
     'https://web.archive.org/web/20251119073025id_/https://www.motorintelligence.com/',
-  '2025_9':
+  '2025-09':
     'https://web.archive.org/web/20251007045946id_/http://motorintelligence.com/',
-  '2025_8':
+  '2025-08':
     'https://web.archive.org/web/20250916093800id_/https://motorintelligence.com/',
-  '2025_7':
+  '2025-07':
     'https://web.archive.org/web/20250818082325id_/https://motorintelligence.com/',
-  '2025_6':
+  '2025-06':
     'https://web.archive.org/web/20250716150232id_/http://www.motorintelligence.com/',
-  '2025_5':
+  '2025-05':
     'https://web.archive.org/web/20250615215346id_/http://motorintelligence.com/',
-  '2024_12':
+  '2024-12':
     'https://web.archive.org/web/20250124032423id_/https://motorintelligence.com/',
-  '2024_9':
+  '2024-09':
     'https://web.archive.org/web/20241013125607id_/https://motorintelligence.com/',
-  '2024_8':
+  '2024-08':
     'https://web.archive.org/web/20241001100656id_/http://www.motorintelligence.com/',
-  '2024_7':
+  '2024-07':
     'https://web.archive.org/web/20240820141458id_/http://www.motorintelligence.com/',
-  '2024_6':
+  '2024-06':
     'https://web.archive.org/web/20240707013622id_/http://motorintelligence.com/',
-  '2024_5':
+  '2024-05':
     'https://web.archive.org/web/20240615033748id_/http://motorintelligence.com/',
-  '2024_4':
+  '2024-04':
     'https://web.archive.org/web/20240516111000id_/http://motorintelligence.com/',
-  '2024_3':
+  '2024-03':
     'https://web.archive.org/web/20240424161807id_/http://www.motorintelligence.com/',
-  '2024_2':
+  '2024-02':
     'https://web.archive.org/web/20240306130904id_/http://motorintelligence.com/',
-  '2024_1':
+  '2024-01':
     'https://web.archive.org/web/20240221073118id_/http://motorintelligence.com/',
-  '2023_12':
+  '2023-12':
     'https://web.archive.org/web/20240110083926id_/https://www.motorintelligence.com/',
-  '2023_11':
+  '2023-11':
     'https://web.archive.org/web/20231215233359id_/http://motorintelligence.com/',
-  '2023_10':
+  '2023-10':
     'https://web.archive.org/web/20231110191928id_/http://motorintelligence.com/',
-  '2023_9':
+  '2023-09':
     'https://web.archive.org/web/20231011163818id_/http://motorintelligence.com/',
-  '2023_8':
+  '2023-08':
     'https://web.archive.org/web/20230913092152id_/https://www.motorintelligence.com/',
-  '2023_7':
+  '2023-07':
     'https://web.archive.org/web/20230819233845id_/https://www.motorintelligence.com/',
-  '2023_6':
+  '2023-06':
     'https://web.archive.org/web/20230720001104id_/https://www.motorintelligence.com/',
-  '2023_5':
+  '2023-05':
     'https://web.archive.org/web/20230629211627id_/https://www.motorintelligence.com/',
-  '2023_3':
+  '2023-03':
     'https://web.archive.org/web/20230405030813id_/http://motorintelligence.com/',
-  '2023_2':
+  '2023-02':
     'https://web.archive.org/web/20230325031956id_/http://motorintelligence.com/',
-  '2023_1':
+  '2023-01':
     'https://web.archive.org/web/20230209091445id_/https://www.motorintelligence.com/',
 };
 
