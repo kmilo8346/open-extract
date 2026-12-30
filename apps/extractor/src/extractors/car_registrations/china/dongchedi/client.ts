@@ -165,7 +165,12 @@ async function fetchAllPages(
       period
     );
     const list = res.data?.list ?? [];
-    const hasMore = Boolean(res.data?.paging?.has_more);
+    const hasMore = res.data?.paging?.has_more;
+    if (typeof hasMore !== 'boolean') {
+      throw new Error(
+        `[${source}] ${period} (rdt=${rankDataType}, net=${newEnergyType || 'all'}, offset=${offset}): Missing boolean paging.has_more in API response`
+      );
+    }
     if (list.length === 0) {
       if (hasMore) {
         throw new Error(
