@@ -61,7 +61,7 @@ function normalizeArticleText(html: string): string {
 function extractNameUnitPairs(text: string): Array<{ name: string; units: number }> {
   const pairs: Array<{ name: string; units: number }> = [];
   const regex =
-    /([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5 \-.+]*?)\s*(?:销量|达到|为)?\s*[（(:：]?\s*(\d+(?:\s*,\s*\d+)*)\s*辆[）)]?/g;
+    /([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5 \-.+]*?)\s*(?:销量|达到|为)?\s*[（(:：]?\s*(\d+(?:\s*,\s*\d+)*)\s*[辆台][）)]?/g;
 
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
@@ -272,12 +272,12 @@ class Extractor extends MonthExtractor {
     // 1. NEV sales by manufacturer (wholesale, export, retail)
     const exportSent = exportSec
       .split(/[。\n]/)
-      .find((s) => (s.match(/辆/g) || []).length >= 3);
+      .find((s) => (s.match(/[辆台]/g) || []).length >= 3);
     const exportPairs = exportSent ? extractNameUnitPairs(exportSent) : [];
 
     const mfrSents = manufacturerSec
       .split(/[。\n]/)
-      .filter((s) => (s.match(/辆/g) || []).length >= 3);
+      .filter((s) => (s.match(/[辆台]/g) || []).length >= 3);
     let wholesalePairs: Array<{ name: string; units: number }> = [];
     let retailPairs: Array<{ name: string; units: number }> = [];
     for (const sent of mfrSents) {
@@ -388,7 +388,7 @@ class Extractor extends MonthExtractor {
     // 3. HEV wholesale by manufacturer
     const hevSent = hevSec
       .split(/[。\n]/)
-      .find((s) => (s.match(/辆/g) || []).length >= 3);
+      .find((s) => (s.match(/[辆台]/g) || []).length >= 3);
     const hevPairs = hevSent ? extractNameUnitPairs(hevSent) : [];
 
     const HevMfrSchema = z
