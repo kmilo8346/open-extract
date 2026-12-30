@@ -441,10 +441,9 @@ class Extractor extends MonthExtractor {
     // Período anterior al publicado en portada: usar snapshot verificado de Wayback Machine si existe
     const archiveUrl = this.getOldSourceUrl(dateId);
     if (!archiveUrl) {
-      console.warn(
+      throw new Error(
         `[usa/motor_intelligence] ${period} (${SOURCE_URL}): la portada ya muestra "${published.normalized}" y no hay snapshot registrado en Wayback Machine para este período`
       );
-      return null;
     }
 
     const archivePage = await fetchHtmlWithRetry(archiveUrl, period);
