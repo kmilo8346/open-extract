@@ -8,6 +8,11 @@ Domain-agnostic public data extraction platform that downloads raw files from of
 
 - Node.js 24+
 - Docker & Docker Compose
+- Python 3 + `rapidocr-onnxruntime`, `pillow`, `numpy` (only required locally for `china/cpca_nev_wholesale_flash`; installed automatically in the production Docker image):
+  ```bash
+  pip install rapidocr-onnxruntime==1.4.4 pillow==11.1.0 numpy==2.2.3
+  ```
+  *(Optional: set `OCR_PYTHON_PATH` to point to a virtualenv's Python binary.)*
 
 ### 1. Start local dependencies
 
