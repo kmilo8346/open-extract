@@ -163,7 +163,10 @@ function parseWanUnits(value: string): number {
 
 function parseSignedPct(direction: string, value: string): number {
   const num = parseFloat(value);
-  return direction.includes('降') || direction.includes('跌') || direction.includes('减')
+  return direction.includes('降') ||
+    direction.includes('跌') ||
+    direction.includes('减') ||
+    direction.includes('负')
     ? -num
     : num;
 }
@@ -175,34 +178,42 @@ function parseSummary(
   period: string,
   articleUrl: string
 ) {
-  const summaryMatch = text.match(
-    /(?:全国|乘联会|\d{1,2}月)(?:新能源乘用车(?:厂商)?批发(?:销量)?|乘用车厂商新能源批发(?:销量)?)(?:预计|预估|约)?(?:达到?|为)?\s*([\d,.]+)\s*万辆(?:[，,]\s*同比(?:\d{4}年\d{1,2}月)?(增长|微增|下降|微降|减少|持平)\s*([\d.]+)%?)?(?:[，,]\s*环比(增长|微增|下降|微降|减少|持平)\s*([\d.]+)%?)?/
-  );
-  if (!summaryMatch) {
+  const summaryRegex =
+    /(?:全国|乘联会|\d{1,2}月)(?:新能源乘用车(?:厂商)?批发(?:销量)?|乘用车厂商新能源批发(?:销量)?)(?:预计|预估|约)?(?:达到?|为)?\s*([\d,.]+)\s*万辆(?:[，,、]\s*同比(?:去年|\d{4}年\d{1,2}月)?(负增长|增长|微增|下降|微降|减少|持平|增|降)\s*([\d.]+)?%?)?(?:[，,、]\s*环比(?:\d{1,2}月)?(负增长|增长|微增|下降|微降|减少|持平|增|降)\s*([\d.]+)?%?)?/g;
+
+  const matches = Array.from(text.matchAll(summaryRegex));
+  if (matches.length === 0) {
     throw new Error(
       `[${SOURCE}] ${period} (${articleUrl}): Could not parse nev_wholesale_est from HTML summary text`
     );
   }
 
+  // Prefer the conclusion match (the last match that carries YoY/MoM, or the last match overall)
+  const withGrowth = matches.filter((m) => Boolean(m[2] || m[4]));
+  const summaryMatch =
+    withGrowth.length > 0
+      ? withGrowth[withGrowth.length - 1]
+      : matches[matches.length - 1];
+
   const nevWholesaleEst = parseWanUnits(summaryMatch[1]);
   const yoyPct =
-    summaryMatch[2] && summaryMatch[3]
-      ? parseSignedPct(summaryMatch[2], summaryMatch[3])
-      : summaryMatch[2] === '持平'
-        ? 0
+    summaryMatch[2] === '持平'
+      ? 0
+      : summaryMatch[2] && summaryMatch[3]
+        ? parseSignedPct(summaryMatch[2], summaryMatch[3])
         : null;
   const momPct =
-    summaryMatch[4] && summaryMatch[5]
-      ? parseSignedPct(summaryMatch[4], summaryMatch[5])
-      : summaryMatch[4] === '持平'
-        ? 0
+    summaryMatch[4] === '持平'
+      ? 0
+      : summaryMatch[4] && summaryMatch[5]
+        ? parseSignedPct(summaryMatch[4], summaryMatch[5])
         : null;
 
   const shareMatch = text.match(
-    /占总体新能源乘用车(?:当月|全月|\d{1,2}月全月)?销量的\s*([\d.]+)%/
+    /占(?:\d{1,2}月)?总体新能源乘用车(?:当月|全月|\d{1,2}月全月)?(?:批发)?销量的\s*([\d.]+)%/
   );
   const topMfrMatch = text.match(
-    /(?:这些企业(?:的)?|万辆以上厂商(?:企业)?的)\s*\d{1,2}月(?:预估|预计)?销量(?:预计|预估)?(?:达到?|为)\s*([\d,.]+)\s*万辆/
+    /(?:(?:这些企业(?:的)?|万辆以上厂商(?:企业)?的)\s*\d{1,2}月(?:预估|预计)?销量(?:预计|预估)?(?:达到?|为)|万辆以上的乘用车车企[，,]\s*\d{1,2}月新能源销量合计达)\s*([\d,.]+)\s*万辆/
   );
 
   const priorMonthTopSharePct = shareMatch ? parseFloat(shareMatch[1]) : null;
