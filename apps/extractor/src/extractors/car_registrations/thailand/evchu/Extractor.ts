@@ -10,6 +10,7 @@ import {
 
 const BY_MODEL_CSV_URL = 'https://evchu.com/data/ev-sales-by-model.csv';
 const MONTHLY_TOTALS_CSV_URL = 'https://evchu.com/data/ev-sales.csv';
+const MONTHLY_TOTALS_START_YEAR = 2025;
 
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -164,6 +165,10 @@ class Extractor extends MonthExtractor {
       totalsRows.find(
         (row) => Number(row.year) === year && Number(row.month) === month
       ) ?? null;
+
+    if (year >= MONTHLY_TOTALS_START_YEAR && !monthlyTotal) {
+      return null;
+    }
 
     const payload: EvchuMonthPayload = {
       period: `${year}-${String(month).padStart(2, '0')}`,
