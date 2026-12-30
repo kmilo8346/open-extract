@@ -153,6 +153,7 @@ async function fetchAllPages(
   const seen = new Set<number>();
   let offset = 0;
 
+  let completed = false;
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = await fetchRankPage(
       rankDataType,
@@ -164,6 +165,16 @@ async function fetchAllPages(
       period
     );
     const list = res.data?.list ?? [];
+    const hasMore = Boolean(res.data?.paging?.has_more);
+    if (list.length === 0) {
+      if (hasMore) {
+        throw new Error(
+          `[${source}] ${period} (rdt=${rankDataType}, net=${newEnergyType || 'all'}, offset=${offset}): Empty page returned while has_more=true`
+        );
+      }
+      completed = true;
+      break;
+    }
     for (const raw of list) {
       const parsed = RawRankItemSchema.parse(raw);
       if (!seen.has(parsed.series_id)) {
@@ -171,10 +182,17 @@ async function fetchAllPages(
         items.push(parsed);
       }
     }
-    if (!res.data?.paging?.has_more || list.length === 0) {
+    if (!hasMore) {
+      completed = true;
       break;
     }
     offset += list.length;
+  }
+
+  if (!completed) {
+    throw new Error(
+      `[${source}] ${period} (rdt=${rankDataType}, net=${newEnergyType || 'all'}): Pagination exceeded MAX_PAGES=${MAX_PAGES} with has_more=true`
+    );
   }
 
   return items;
