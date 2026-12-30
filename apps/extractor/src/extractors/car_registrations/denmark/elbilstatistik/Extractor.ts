@@ -339,6 +339,23 @@ class Extractor extends MonthExtractor {
       total: monthRow.total,
     };
 
+    for (const [name, url, parsed] of [
+      ['month', monthUrl, monthParsed],
+      ['by_fuel', fuelUrl, fuelParsed],
+      ['by_brand_fuel', brandUrl, brandParsed],
+      ['by_model_fuel', modelUrl, modelParsed],
+    ] as const) {
+      if (
+        parsed.totals.new !== expectedTotals.new ||
+        parsed.totals.used_import !== expectedTotals.used_import ||
+        parsed.totals.total !== expectedTotals.total
+      ) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period} ${url}: ${name} response totals (${parsed.totals.new}/${parsed.totals.used_import}/${parsed.totals.total}) do not match month row (${expectedTotals.new}/${expectedTotals.used_import}/${expectedTotals.total})`
+        );
+      }
+    }
+
     assertTotalsMatch('by_fuel', fuelParsed.rows, expectedTotals, period, fuelUrl);
     assertTotalsMatch(
       'by_brand_fuel',
