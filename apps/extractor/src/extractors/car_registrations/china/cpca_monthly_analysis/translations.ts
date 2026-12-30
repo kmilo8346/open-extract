@@ -1,4 +1,4 @@
-const MANUFACTURER_TRANSLATIONS: Record<string, string> = {
+export const MANUFACTURER_TRANSLATIONS: Record<string, string> = {
   一汽丰田: 'FAW Toyota',
   汽丰田: 'FAW Toyota',
   一汽大众: 'FAW-Volkswagen',
@@ -84,6 +84,58 @@ const MANUFACTURER_TRANSLATIONS: Record<string, string> = {
   腾势汽车: 'Denza',
   方程豹: 'Fangchengbao',
   乐道汽车: 'Onvo',
+  其他厂商: 'Other Manufacturers',
+  其他厂商合计: 'Other Manufacturers',
+  其他厂家合计暂估: 'Other Manufacturers',
+  吉利知豆: 'Geely Zhidou',
+  北汽制造: 'BAW (Beijing Automobile Works)',
+  大运新能源: 'Dayun New Energy',
+  合创汽车: 'Hycan',
+  合众新能源: 'Hozon Auto (Neta)',
+  高合汽车: 'HiPhi',
+  知豆汽车: 'Zhidou',
+  睿蓝汽车: 'Livan Auto',
+  阿维塔科技: 'Avatr',
+  广汽集团: 'GAC Group',
+  东风岚图: 'Voyah',
+  凯翼汽车: 'Kaiyi Auto',
+  云度汽车: 'Yudo Auto',
+  海马汽车: 'Haima Auto',
+  东南汽车: 'Soueast',
+  福田汽车: 'Foton',
+  金康新能源: 'Seres (Jinkang)',
+  智界: 'Luxeed',
+  问界: 'AITO',
+  华泰新能源: 'Hawtai New Energy',
+  奇瑞捷豹路虎: 'Chery Jaguar Land Rover',
+  北京奔驰: 'Beijing Benz',
+  上汽奥迪: 'SAIC Audi',
+  一汽奥迪: 'FAW-Audi',
+  东风雪铁龙: 'Dongfeng Citroen',
+  东风标致: 'Dongfeng Peugeot',
+  广汽三菱: 'GAC Mitsubishi',
+  广汽菲克: 'GAC FCA',
+  江西五十铃: 'Jiangxi Isuzu',
+  郑州日产: 'Zhengzhou Nissan',
+  吉利几何: 'Geely Geometry',
+  江淮大众: 'JAC Volkswagen',
+  思皓: 'Sehol',
+  威马汽车: 'WM Motor',
+  爱驰汽车: 'Aiways',
+  天际汽车: 'Enovate',
+  宝能汽车: 'Baoneng Auto',
+  国机智骏: 'Sinomach Zedriv',
+  国金汽车: 'Sinogold',
+  御捷新能源: 'Yogomo',
+  雷丁汽车: 'Levdeo',
+  朋克汽车: 'Punk Auto',
+  凌宝汽车: 'Lingbox',
+  江南汽车: 'Jiangnan Auto',
+  百智新能源: 'Baizhi New Energy',
+  恒驰汽车: 'Hengchi',
+  极越汽车: 'Jiyue',
+  猛士科技: 'M-Hero',
+  仰望汽车: 'Yangwang',
 };
 
 const MODEL_TRANSLATIONS: Record<string, string> = {
@@ -204,15 +256,16 @@ function compactKey(value: string): string {
 
 export function translateManufacturer(
   name: string,
-  period: string
+  period: string,
+  source = 'cpca_monthly_analysis'
 ): string | null {
-  const direct = MANUFACTURER_TRANSLATIONS[name] ?? MANUFACTURER_TRANSLATIONS[compactKey(name)];
+  const direct =
+    MANUFACTURER_TRANSLATIONS[name] ??
+    MANUFACTURER_TRANSLATIONS[compactKey(name)];
   if (direct) {
     return direct;
   }
-  console.warn(
-    `[cpca_monthly_analysis] Untranslated manufacturer in ${period}: "${name}"`
-  );
+  console.warn(`[${source}] Untranslated manufacturer in ${period}: "${name}"`);
   return null;
 }
 
