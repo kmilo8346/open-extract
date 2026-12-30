@@ -78,13 +78,21 @@ async function searchListing(params: {
   year: number;
   month: number;
   monthName: string;
+  allowEmptyFirstPage?: boolean;
   matchTitle: (
     normalizedTitle: string,
     monthName: string,
     year: number
   ) => boolean;
 }): Promise<string | null> {
-  const { baseUrl, year, month, monthName, matchTitle } = params;
+  const {
+    baseUrl,
+    year,
+    month,
+    monthName,
+    allowEmptyFirstPage = false,
+    matchTitle,
+  } = params;
   const targetYm = year * 12 + month;
   let lastPage = 1;
 
@@ -115,6 +123,9 @@ async function searchListing(params: {
     });
 
     if (articles.length === 0) {
+      if (allowEmptyFirstPage && page === 1) {
+        return null;
+      }
       // Una página del listado sin artículos indica un cambio de estructura
       // del HTML o una respuesta inesperada, no "mes sin publicar".
       throw new Error(
@@ -160,12 +171,14 @@ export async function downloadUnraePdf(params: {
   }
 
   // First try the year-scoped tag listing (fast); fall back to the main listing
-  // because UNRAE's tag index occasionally omits an article (e.g. BEV Luglio 2025).
+  // because UNRAE's tag index occasionally omits an article (e.g. BEV Luglio 2025)
+  // and returns an empty first page for years without publications yet.
   let articleUrl = await searchListing({
     baseUrl: `https://unrae.it/dati-statistici/immatricolazioni/tag/${year}`,
     year,
     month,
     monthName,
+    allowEmptyFirstPage: true,
     matchTitle,
   });
 
