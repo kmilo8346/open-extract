@@ -608,7 +608,6 @@ class Extractor extends MonthExtractor {
     );
     const yhMakeIdx = makes010.findIndex((m) => m.code === 'YH');
     const yhFuel010Idx = fuels010.findIndex((f) => f.code === 'YH');
-    const matkMakeIdx = makes010.findIndex((m) => m.code === 'MATK');
     const bevFuel010Idx = fuels010.findIndex((f) => f.code === '04');
 
     if (yhMakeIdx === -1 || yhFuel010Idx === -1 || bevFuel010Idx === -1) {
@@ -627,18 +626,6 @@ class Extractor extends MonthExtractor {
         period,
         TABLE_010
       ) ?? 0;
-    const campervans010 =
-      matkMakeIdx !== -1
-        ? getValue2D(
-            payload.brand_fuel_010,
-            'Merkki',
-            'Käyttövoima',
-            matkMakeIdx,
-            yhFuel010Idx,
-            period,
-            TABLE_010
-          ) ?? 0
-        : 0;
     const bev010 =
       getValue2D(
         payload.brand_fuel_010,
@@ -773,6 +760,7 @@ class Extractor extends MonthExtractor {
       TABLE_050
     );
     const ssssIdx = models050.findIndex((m) => m.code === 'SSSS');
+    const matkModelIdx = models050.findIndex((m) => m.code === 'MATK');
     const yhFuel050Idx = fuels050.findIndex((f) => f.code === 'YH');
     const bevFuel050Idx = fuels050.findIndex((f) => f.code === '04');
     if (ssssIdx === -1 || yhFuel050Idx === -1 || bevFuel050Idx === -1) {
@@ -791,6 +779,18 @@ class Extractor extends MonthExtractor {
         period,
         TABLE_050
       ) ?? 0;
+    const campervans050 =
+      matkModelIdx !== -1
+        ? getValue2D(
+            payload.model_fuel_050,
+            'Mallisarja',
+            'Käyttövoima',
+            matkModelIdx,
+            yhFuel050Idx,
+            period,
+            TABLE_050
+          ) ?? 0
+        : 0;
     const bev050 =
       getValue2D(
         payload.model_fuel_050,
@@ -1145,14 +1145,14 @@ class Extractor extends MonthExtractor {
       );
     }
 
-    // 6. monthly_totals (canonical totals from 040/050/080, campervans from 010)
+    // 6. monthly_totals (canonical totals and campervans from 050/080)
     const monthlyTotals = [
       MonthlyTotalsOutputSchema.parse({
         year,
         month,
         passenger_cars_total: passengerCarsTotal080,
-        campervans: campervans010,
-        passenger_cars_excl_campervans: passengerCarsTotal080 - campervans010,
+        campervans: campervans050,
+        passenger_cars_excl_campervans: passengerCarsTotal080 - campervans050,
         bev_registrations: bev080,
         bev_share_pct: roundPct(bev080, passengerCarsTotal080),
         phev_registrations: phevRegistrations,
