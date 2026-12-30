@@ -1,4 +1,4 @@
-import puppeteer, { Browser, Page } from 'puppeteer';
+import axios, { AxiosError } from 'axios';
 import z from 'zod';
 import {
   FileData,
@@ -7,400 +7,728 @@ import {
   MonthExtractor,
 } from '../../../../lib';
 
-const SOURCE_URL =
-  'https://app.powerbi.com/view?r=eyJrIjoiZmJlMDY5N2QtYmQ5MC00ZjkwLWE4MGYtMTZkMDQ4YjBkNjk2IiwidCI6ImUxOGUxM2RjLWQ2MTUtNGUwNi1iNjBhLTkxYmNiMmY2YzRlMCIsImMiOjh9';
+const EXTRACTOR_TAG = 'iceland/samgongustofa';
 
-interface IData {
-  by_brand: { brand: string; registrations: string }[];
-  by_model: { model: string; registrations: string }[];
+// Official Samgöngustofa (#nyskraningar) Power BI embed on bifreidatolur.samgongustofa.is
+const POWERBI_RESOURCE_KEY = '0abe30d6-630e-4993-9548-82f9be334bd9';
+const POWERBI_VIEW_URL =
+  'https://app.powerbi.com/view?r=eyJrIjoiMGFiZTMwZDYtNjMwZS00OTkzLTk1NDgtODJmOWJlMzM0YmQ5IiwidCI6ImUxOGUxM2RjLWQ2MTUtNGUwNi1iNjBhLTkxYmNiMmY2YzRlMCIsImMiOjh9';
+const POWERBI_API_BASE = 'https://wabi-europe-north-b-api.analysis.windows.net';
+
+const WINDOW_ROW_LIMIT = 30_000;
+const FIRST_AVAILABLE_YEAR = 2010;
+const MAX_RETRIES = 4;
+const RETRY_BASE_DELAY_MS = 1500;
+
+const USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const MONTH_MAP: Record<number, string> = {
+  1: '01-janúar',
+  2: '02-febrúar',
+  3: '03-mars',
+  4: '04-apríl',
+  5: '05-maí',
+  6: '06-júní',
+  7: '07-júlí',
+  8: '08-ágúst',
+  9: '09-september',
+  10: '10-október',
+  11: '11-nóvember',
+  12: '12-desember',
+};
+
+const NEW_IMPORT_STATE = 'Nýtt';
+const PASSENGER_CAR_CLASS = 'Fólksbifreið (M1)';
+const BEV_FUEL = 'Rafmagn';
+
+interface PowerBiModelMeta {
+  modelId: number;
+  datasetId: string;
+  lastRefreshTime: string;
+  lastRefreshYear: number;
+  lastRefreshMonth: number;
+}
+
+interface DsrRow {
+  S?: Array<{ N?: string; T?: number; DN?: string }>;
+  C?: Array<string | number | null>;
+  R?: number;
+  Ø?: number;
+}
+
+interface DsrDataSet {
+  PH?: Array<{ DM0?: DsrRow[] }>;
+  IC?: boolean;
+  RT?: unknown;
+  ValueDicts?: Record<string, Array<string | number | null>>;
+}
+
+interface PowerBiQueryResponse {
+  results?: Array<{
+    result?: {
+      data?: {
+        dsr?: {
+          DS?: DsrDataSet[];
+          DataShapes?: Array<{ odata?: { error?: unknown } }>;
+        };
+      };
+      error?: unknown;
+    };
+  }>;
+}
+
+const RawRegistrationRowSchema = z.object({
+  import_state: z.string().trim().min(1),
+  vehicle_class: z.string().trim().min(1),
+  fuel: z.string().trim().min(1).nullable(),
+  brand: z.string().trim().min(1).nullable(),
+  model: z.string().trim().min(1).nullable(),
+  registrations: z.number().int().positive(),
+});
+
+const RawPayloadSchema = z.object({
+  period: z.string().regex(/^\d{4}-\d{2}$/),
+  year: z.number().int(),
+  month: z.number().int().min(1).max(12),
+  source_url: z.string().url(),
+  resource_key: z.string().uuid(),
+  model_id: z.number().int().positive(),
+  dataset_id: z.string().min(1),
+  last_refresh_time: z.string().min(10),
+  month_total: z.number().int().positive(),
+  rows: z.array(RawRegistrationRowSchema).min(1),
+});
+
+type RawPayload = z.infer<typeof RawPayloadSchema>;
+
+const RegistrationOutputSchema = z
+  .object({
+    year: z.number().int(),
+    month: z.number().int().min(1).max(12),
+    import_state: z.string().trim().min(1),
+    vehicle_class: z.string().trim().min(1),
+    fuel: z.string().trim().min(1).nullable(),
+    brand: z.string().trim().min(1).nullable(),
+    model: z.string().trim().min(1).nullable(),
+    registrations: z.number().int().positive(),
+  })
+  .strict();
+
+const MonthlyTotalOutputSchema = z
+  .object({
+    year: z.number().int(),
+    month: z.number().int().min(1).max(12),
+    total_registrations: z.number().int().nonnegative(),
+    new_registrations: z.number().int().nonnegative(),
+    used_registrations: z.number().int().nonnegative(),
+    passenger_car_total_registrations: z.number().int().nonnegative(),
+    passenger_car_new_registrations: z.number().int().nonnegative(),
+    passenger_car_new_bev_registrations: z.number().int().nonnegative(),
+    passenger_car_new_bev_share_pct: z.number().nullable(),
+    last_refresh_time: z.string().min(10),
+  })
+  .strict();
+
+function formatPeriod(dateId: MonthDateId): string {
+  return `${dateId.year}-${String(dateId.month).padStart(2, '0')}`;
+}
+
+function normalizeNullableUpper(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const trimmed = String(value).trim();
+  return trimmed.length > 0 ? trimmed.toUpperCase() : null;
+}
+
+function normalizeNullableText(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const trimmed = String(value).trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function buildHierarchyExpr(level: 'Ár' | 'Mánuður') {
+  return {
+    HierarchyLevel: {
+      Expression: {
+        Hierarchy: {
+          Expression: { SourceRef: { Source: 'q' } },
+          Hierarchy: 'Nýskr. ísl.',
+        },
+      },
+      Level: level,
+    },
+  };
+}
+
+function buildColumnExpr(property: string) {
+  return {
+    Column: {
+      Expression: { SourceRef: { Source: 'q' } },
+      Property: property,
+    },
+  };
+}
+
+function buildCountExpr() {
+  return {
+    Aggregation: {
+      Expression: buildColumnExpr('Fastanr - Copy'),
+      Function: 5,
+    },
+  };
+}
+
+function buildMonthWhere(dateId: MonthDateId) {
+  const monthLabel = MONTH_MAP[dateId.month];
+  if (!monthLabel) {
+    throw new Error(
+      `[${EXTRACTOR_TAG}] Invalid month in dateId: ${JSON.stringify(dateId)}`
+    );
+  }
+  return [
+    {
+      Condition: {
+        In: {
+          Expressions: [buildHierarchyExpr('Ár')],
+          Values: [[{ Literal: { Value: `${dateId.year}L` } }]],
+        },
+      },
+    },
+    {
+      Condition: {
+        In: {
+          Expressions: [buildHierarchyExpr('Mánuður')],
+          Values: [[{ Literal: { Value: `'${monthLabel}'` } }]],
+        },
+      },
+    },
+  ];
 }
 
 class Extractor extends MonthExtractor {
+  private modelMetaCache: PowerBiModelMeta | null = null;
+
   constructor() {
     super({
       scope: 'iceland',
       topic: 'car_registrations',
       folders: ['car_registrations', 'countries', 'iceland'],
       source: 'samgongustofa',
-      disabled: true,
+      disabled: false,
       fileext: 'json',
-      published_day: 5,
+      published_day: 2,
     });
   }
 
   async download(dateId: MonthDateId): Promise<Buffer | null> {
-    const isPublished = await this.checkIfDataIsPublished(dateId);
-    // Informo que los datos aún no están publicados
-    if (!isPublished) {
+    const period = formatPeriod(dateId);
+
+    if (dateId.year < FIRST_AVAILABLE_YEAR) {
       return null;
     }
 
-    const [by_brand, by_model] = await Promise.all([
-      this.downloadByBrand(dateId),
-      this.downloadByModel(dateId),
-    ]);
+    const meta = await this.getModelMeta(period);
 
-    const fileContent = JSON.stringify(
-      {
-        by_brand,
-        by_model,
-      },
-      null,
-      2
-    );
+    // Only extract months strictly before the month of LastRefreshTime so
+    // an in-progress calendar month is never stored as final.
+    const isClosedMonth =
+      meta.lastRefreshYear > dateId.year ||
+      (meta.lastRefreshYear === dateId.year &&
+        meta.lastRefreshMonth > dateId.month);
 
-    // Retorno buffer para cumplir con la interfaz
-    return Buffer.from(fileContent, 'utf-8');
+    if (!isClosedMonth) {
+      return null;
+    }
+
+    const monthTotal = await this.fetchMonthTotal(meta, dateId, period);
+    if (monthTotal === null) {
+      return null;
+    }
+
+    const rows = await this.fetchDetailedRows(meta, dateId, period);
+    if (rows.length === 0) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: detailed query returned 0 rows but month_total=${monthTotal} (${POWERBI_VIEW_URL})`
+      );
+    }
+
+    const rowsSum = rows.reduce((acc, row) => acc + row.registrations, 0);
+    if (rowsSum !== monthTotal) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: detailed rows sum (${rowsSum}) does not match month_total (${monthTotal}) (${POWERBI_VIEW_URL})`
+      );
+    }
+
+    const payload: RawPayload = RawPayloadSchema.parse({
+      period,
+      year: dateId.year,
+      month: dateId.month,
+      source_url: POWERBI_VIEW_URL,
+      resource_key: POWERBI_RESOURCE_KEY,
+      model_id: meta.modelId,
+      dataset_id: meta.datasetId,
+      last_refresh_time: meta.lastRefreshTime,
+      month_total: monthTotal,
+      rows,
+    });
+
+    return Buffer.from(JSON.stringify(payload, null, 2), 'utf-8');
   }
 
   async transform(
     dateId: MonthDateId,
     fileData: FileData
   ): Promise<FileOuput[]> {
-    const data: IData = JSON.parse(fileData.data.toString());
+    const period = formatPeriod(dateId);
 
-    // Valido la data de brand
-    const BrandSchema = z.object({
-      year: z.number().int(),
-      month: z.number().int(),
-      brand: z.string().trim().toUpperCase(),
-      registrations: z.coerce.number().int(),
-    });
-
-    const registrationsByBrand = [];
-    for (const item of data.by_brand) {
-      const parsed = BrandSchema.parse({
-        year: dateId.year,
-        month: dateId.month,
-        brand: item.brand,
-        registrations: item.registrations,
-      });
-
-      registrationsByBrand.push(parsed);
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(fileData.data.toString('utf-8'));
+    } catch (err) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: invalid JSON in raw file ${fileData.path}: ${(err as Error).message}`
+      );
     }
 
-    // Valido la data de model
-    const ModelSchema = z.object({
-      year: z.number().int(),
-      month: z.number().int(),
-      model: z.string().trim().toUpperCase(),
-      registrations: z.coerce.number().int(),
-    });
+    const raw = RawPayloadSchema.parse(parsedJson);
 
-    const registrationsByModel = [];
-    for (const item of data.by_model) {
-      const parsed = ModelSchema.parse({
+    if (raw.year !== dateId.year || raw.month !== dateId.month) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: raw file period mismatch (file has ${raw.year}-${String(raw.month).padStart(2, '0')}, file=${fileData.path})`
+      );
+    }
+
+    const seenKeys = new Set<string>();
+    const registrations: Array<z.infer<typeof RegistrationOutputSchema>> = [];
+
+    let totalRegistrations = 0;
+    let newRegistrations = 0;
+    let usedRegistrations = 0;
+    let passengerCarTotal = 0;
+    let passengerCarNew = 0;
+    let passengerCarNewBev = 0;
+
+    for (const row of raw.rows) {
+      const normalized = RegistrationOutputSchema.parse({
         year: dateId.year,
         month: dateId.month,
-        model: item.model,
-        registrations: item.registrations,
+        import_state: row.import_state,
+        vehicle_class: row.vehicle_class,
+        fuel: row.fuel,
+        brand: normalizeNullableUpper(row.brand),
+        model: normalizeNullableUpper(row.model),
+        registrations: row.registrations,
       });
 
-      registrationsByModel.push(parsed);
+      const key = [
+        normalized.import_state,
+        normalized.vehicle_class,
+        normalized.fuel ?? '__NULL__',
+        normalized.brand ?? '__NULL__',
+        normalized.model ?? '__NULL__',
+      ].join('|');
+
+      if (seenKeys.has(key)) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period}: duplicate registration key "${key}" in ${fileData.path}`
+        );
+      }
+      seenKeys.add(key);
+
+      registrations.push(normalized);
+      totalRegistrations += normalized.registrations;
+
+      const isNew = normalized.import_state === NEW_IMPORT_STATE;
+      if (isNew) {
+        newRegistrations += normalized.registrations;
+      } else {
+        usedRegistrations += normalized.registrations;
+      }
+
+      if (normalized.vehicle_class === PASSENGER_CAR_CLASS) {
+        passengerCarTotal += normalized.registrations;
+        if (isNew) {
+          passengerCarNew += normalized.registrations;
+          if (normalized.fuel === BEV_FUEL) {
+            passengerCarNewBev += normalized.registrations;
+          }
+        }
+      }
     }
+
+    if (totalRegistrations !== raw.month_total) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: transformed total (${totalRegistrations}) does not match raw month_total (${raw.month_total}) in ${fileData.path}`
+      );
+    }
+
+    const bevSharePct =
+      passengerCarNew > 0
+        ? Math.round((passengerCarNewBev / passengerCarNew) * 10000) / 100
+        : null;
+
+    const monthlyTotal = MonthlyTotalOutputSchema.parse({
+      year: dateId.year,
+      month: dateId.month,
+      total_registrations: totalRegistrations,
+      new_registrations: newRegistrations,
+      used_registrations: usedRegistrations,
+      passenger_car_total_registrations: passengerCarTotal,
+      passenger_car_new_registrations: passengerCarNew,
+      passenger_car_new_bev_registrations: passengerCarNewBev,
+      passenger_car_new_bev_share_pct: bevSharePct,
+      last_refresh_time: raw.last_refresh_time,
+    });
 
     return [
       {
-        name: 'registrations_by_brand',
-        data: registrationsByBrand,
+        name: 'registrations',
+        data: registrations,
       },
       {
-        name: 'registrations_by_model',
-        data: registrationsByModel,
+        name: 'monthly_totals',
+        data: [monthlyTotal],
       },
     ];
   }
 
-
-  private async checkIfDataIsPublished(dateId: MonthDateId): Promise<boolean> {
-    let result = false;
-
-    // Inicia el navegador
-    const browser: Browser = await puppeteer.launch({
-      headless: true, // Cambia a true si no necesitas ver la interacción
-      args: ['--no-sandbox', '--disable-setuid-sandbox'], // Argumentos para evitar problemas de permisos
-    });
-
-    try {
-      // Abre una nueva pestaña
-      const page: Page = await browser.newPage();
-
-      // Configura el viewport (opcional)
-      await page.setViewport({ width: 1280, height: 6000 });
-
-      // Navega a la página deseada
-      await page.goto(SOURCE_URL, { waitUntil: 'networkidle2' });
-
-      // Espero a que se muestren los selectores de los slicers
-      await page.waitForSelector('.slicer-dropdown-menu', { timeout: 10000 });
-
-      // Selecciono los selectores
-      await this.selectSelectors(page, dateId);
-
-      result = true;
-    } catch {
-      result = false;
-    } finally {
-      // Cierro el navegador
-      await browser.close();
+  private async getModelMeta(period: string): Promise<PowerBiModelMeta> {
+    if (this.modelMetaCache) {
+      return this.modelMetaCache;
     }
 
-    return result;
-  }
-
-  private async selectSelectors(page: Page, dateId: MonthDateId) {
-    // Abro el slicer de tipo de importación
-    // y selecciono "Nýtt" que se traduce como nuevo
-    await page.evaluate(async () => {
-      // Encuentra el slicer
-      const slicers = document.querySelectorAll('.slicer-dropdown-menu');
-      const slicer = slicers[2];
-
-      // Le doy click al slicer
-      (slicer as HTMLElement).click();
-
-      // Espero 3 segundos a que abra el dropdown
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-
-      // Encuentra el dropdown content
-      const dropdownContents = document.querySelectorAll(
-        '.slicer-dropdown-content'
-      );
-      const dropdownContent = dropdownContents[2];
-
-      // Busco la lista de items
-      const items = dropdownContent.querySelectorAll('.slicerText');
-      const item = Array.from(items).find(
-        (item) => item.textContent.trim() === 'Nýtt'
-      );
-
-      // Le doy click al item
-      (item as HTMLElement).click();
+    const url = `${POWERBI_API_BASE}/public/reports/${POWERBI_RESOURCE_KEY}/modelsAndExploration?preferReadOnlySession=true`;
+    const data = await this.requestWithRetry<{
+      models?: Array<{
+        id?: number;
+        dbName?: string;
+        LastRefreshTime?: string;
+      }>;
+    }>(period, url, async () => {
+      const response = await axios.get(url, {
+        headers: {
+          'User-Agent': USER_AGENT,
+          'X-PowerBI-ResourceKey': POWERBI_RESOURCE_KEY,
+          Accept: 'application/json',
+        },
+        timeout: 30_000,
+      });
+      return response.data;
     });
 
-    // Abro el slicer de año y
-    // selecciono el año de dateId
-    await page.evaluate(async (year: number) => {
-      // Encuentra el slicer
-      const slicers = document.querySelectorAll('.slicer-dropdown-menu');
-      const slicer = slicers[0];
-
-      // Le doy click al slicer
-      (slicer as HTMLElement).click();
-
-      // Espero 3 segundos a que abra el dropdown
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-
-      // Encuentra el dropdown content
-      const dropdownContents = document.querySelectorAll(
-        '.slicer-dropdown-content'
+    const model = data.models?.[0];
+    if (!model || !model.id || !model.dbName || !model.LastRefreshTime) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: unexpected modelsAndExploration payload from ${url}: ${JSON.stringify(data.models ?? null)}`
       );
-      const dropdownContent = dropdownContents[0];
+    }
 
-      // Busco la lista de items
-      const items = dropdownContent.querySelectorAll('.slicerItemContainer');
-      const item = Array.from(items).find((item) => {
-        return (
-          item.querySelector('.slicerText').textContent.trim() === `${year}`
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(model.LastRefreshTime);
+    if (!match) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: unparseable LastRefreshTime "${model.LastRefreshTime}" from ${url}`
+      );
+    }
+
+    const meta: PowerBiModelMeta = {
+      modelId: model.id,
+      datasetId: model.dbName,
+      lastRefreshTime: model.LastRefreshTime,
+      lastRefreshYear: Number(match[1]),
+      lastRefreshMonth: Number(match[2]),
+    };
+
+    this.modelMetaCache = meta;
+    return meta;
+  }
+
+  private async fetchMonthTotal(
+    meta: PowerBiModelMeta,
+    dateId: MonthDateId,
+    period: string
+  ): Promise<number | null> {
+    const selects = [
+      { ...buildHierarchyExpr('Mánuður'), Name: 'Month' },
+      { ...buildCountExpr(), Name: 'Total' },
+    ];
+    const ds = await this.queryPowerBi(
+      meta,
+      selects,
+      buildMonthWhere(dateId),
+      period,
+      50
+    );
+    const rows = this.decodeDsr(ds, 2, period);
+    if (rows.length === 0) {
+      return null;
+    }
+    if (rows.length !== 1) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: expected 1 row for month total, got ${rows.length} (${JSON.stringify(rows)})`
+      );
+    }
+    const total = Number(rows[0][1]);
+    if (!Number.isInteger(total) || total <= 0) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: invalid month total value ${JSON.stringify(rows[0][1])}`
+      );
+    }
+    return total;
+  }
+
+  private async fetchDetailedRows(
+    meta: PowerBiModelMeta,
+    dateId: MonthDateId,
+    period: string
+  ): Promise<Array<z.infer<typeof RawRegistrationRowSchema>>> {
+    const selects = [
+      { ...buildColumnExpr('Nýtt / Notað'), Name: 'ImportState' },
+      { ...buildColumnExpr('Ökutækisflokkur'), Name: 'VehicleClass' },
+      { ...buildColumnExpr('Orkugjafi'), Name: 'Fuel' },
+      { ...buildColumnExpr('Tegund'), Name: 'Brand' },
+      { ...buildColumnExpr('Undirtegund'), Name: 'Model' },
+      { ...buildCountExpr(), Name: 'Count' },
+    ];
+
+    const ds = await this.queryPowerBi(
+      meta,
+      selects,
+      buildMonthWhere(dateId),
+      period,
+      WINDOW_ROW_LIMIT
+    );
+
+    if (ds.IC !== true || ds.RT !== undefined) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: Power BI response was truncated (IC=${String(ds.IC)}, hasRT=${String(ds.RT !== undefined)})`
+      );
+    }
+
+    const decoded = this.decodeDsr(ds, 6, period);
+    if (decoded.length >= WINDOW_ROW_LIMIT) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: detailed query reached WINDOW_ROW_LIMIT (${WINDOW_ROW_LIMIT})`
+      );
+    }
+
+    return decoded.map((cols, idx) => {
+      const count = Number(cols[5]);
+      if (!Number.isInteger(count) || count <= 0) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period}: invalid registration count at row ${idx}: ${JSON.stringify(cols)}`
         );
-      });
-
-      // Evito dar click si el item ya está seleccionado
-      const checkBox = item.querySelector('.slicerCheckbox');
-      if (checkBox.classList.contains('selected')) {
-        return;
       }
 
-      // Le doy click al item
-      (item as HTMLElement).click();
-    }, dateId.year);
+      const importState = normalizeNullableText(cols[0]);
+      const vehicleClass = normalizeNullableText(cols[1]);
+      if (!importState || !vehicleClass) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period}: missing import_state or vehicle_class at row ${idx}: ${JSON.stringify(cols)}`
+        );
+      }
 
-    // Abro el slicer de mes y
-    // selecciono el mes de dateId
-    await page.evaluate(async (month: number) => {
-      // Encuentra el slicer
-      const slicers = document.querySelectorAll('.slicer-dropdown-menu');
-      const slicer = slicers[1];
-
-      // Le doy click al slicer
-      (slicer as HTMLElement).click();
-
-      // Espero 3 segundos a que abra el dropdown
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-
-      // Encuentra el dropdown content
-      const dropdownContents = document.querySelectorAll(
-        '.slicer-dropdown-content'
-      );
-      const dropdownContent = dropdownContents[1];
-
-      // Busco la lista de items
-      const MONTH_MAP = {
-        1: '01-janúar',
-        2: '02-febrúar',
-        3: '03-mars',
-        4: '04-apríl',
-        5: '05-maí',
-        6: '06-júní',
-        7: '07-júlí',
-        8: '08-ágúst',
-        9: '09-september',
-        10: '10-október',
-        11: '11-nóvember',
-        12: '12-desember',
-      };
-      const items = dropdownContent.querySelectorAll('.slicerText');
-      const item = Array.from(items).find(
-        (item) => item.textContent.trim() === MONTH_MAP[month]
-      );
-
-      // Le doy click al item
-      (item as HTMLElement).click();
-    }, dateId.month);
+      return RawRegistrationRowSchema.parse({
+        import_state: importState,
+        vehicle_class: vehicleClass,
+        fuel: normalizeNullableText(cols[2]),
+        brand: normalizeNullableUpper(cols[3]),
+        model: normalizeNullableUpper(cols[4]),
+        registrations: count,
+      });
+    });
   }
 
-  private async downloadByBrand(dateId: MonthDateId): Promise<object[]> {
-    // Inicia el navegador
-    const browser: Browser = await puppeteer.launch({
-      headless: true, // Cambia a true si no necesitas ver la interacción
-      args: ['--no-sandbox', '--disable-setuid-sandbox'], // Argumentos para evitar problemas de permisos
-    });
+  private async queryPowerBi(
+    meta: PowerBiModelMeta,
+    selects: Array<Record<string, unknown>>,
+    where: Array<Record<string, unknown>>,
+    period: string,
+    windowCount: number
+  ): Promise<DsrDataSet> {
+    const url = `${POWERBI_API_BASE}/public/reports/querydata?synchronous=true`;
+    const payload = {
+      version: '1.0.0',
+      queries: [
+        {
+          Query: {
+            Commands: [
+              {
+                SemanticQueryDataShapeCommand: {
+                  Query: {
+                    Version: 2,
+                    From: [{ Name: 'q', Entity: 'Query1', Type: 0 }],
+                    Select: selects,
+                    Where: where,
+                  },
+                  Binding: {
+                    Primary: {
+                      Groupings: [
+                        {
+                          Projections: selects.map((_, i) => i),
+                        },
+                      ],
+                    },
+                    DataReduction: {
+                      DataVolume: 4,
+                      Primary: { Window: { Count: windowCount } },
+                    },
+                    Version: 1,
+                  },
+                  ExecutionMetricsKind: 1,
+                },
+              },
+            ],
+          },
+          QueryId: '',
+          ApplicationContext: { DatasetId: meta.datasetId },
+        },
+      ],
+      cancelQueries: [],
+      modelId: meta.modelId,
+    };
 
-    // Abre una nueva pestaña
-    const page: Page = await browser.newPage();
+    const data = await this.requestWithRetry<PowerBiQueryResponse>(
+      period,
+      url,
+      async () => {
+        const response = await axios.post(url, payload, {
+          headers: {
+            'Content-Type': 'application/json;charset=UTF-8',
+            'X-PowerBI-ResourceKey': POWERBI_RESOURCE_KEY,
+            'User-Agent': USER_AGENT,
+          },
+          timeout: 30_000,
+        });
+        return response.data;
+      }
+    );
 
-    // Configura el viewport (opcional)
-    await page.setViewport({ width: 1280, height: 6000 });
+    const firstResult = data.results?.[0]?.result;
+    if (firstResult?.error) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: Power BI querydata error from ${url}: ${JSON.stringify(firstResult.error)}`
+      );
+    }
 
-    // Navega a la página deseada
-    await page.goto(SOURCE_URL, { waitUntil: 'networkidle2' });
+    const ds = firstResult?.data?.dsr?.DS?.[0];
+    if (!ds) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: missing DSR dataset in Power BI response from ${url}`
+      );
+    }
 
-    // Espero a que se muestren los selectores de los slicers
-    await page.waitForSelector('.slicer-dropdown-menu', { timeout: 10000 });
-
-    // Selecciono los selectores
-    await this.selectSelectors(page, dateId);
-
-    // Espero 5 segundos a que cargue la página
-    await new Promise((resolve) => setTimeout(resolve, 5000));
-
-    // Agrando el grafico
-    await page.evaluate(async () => {
-      const titleContainer = document.querySelectorAll(
-        'visual-container .visualTitleArea'
-      )[1];
-      (titleContainer as HTMLElement).click();
-
-      // Espero 1 segundo a que se pinte la información
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // El boton es el segundo q aparece
-      const button = document.querySelectorAll('.vcPopOutBtn')[1];
-      (button as HTMLElement).click();
-    });
-
-    // Espero 1 segundo a que se pinte la información
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-
-    // Decargo la información de registros por marca
-    const result = await page.evaluate(async () => {
-      const chart = document.querySelectorAll('.cartesianChart')[0];
-
-      const brandSelector = '.y.axis .tick text title';
-      const totalSelector = '.columnChartUnclippedGraphicsContext .bar';
-
-      // Encuentra las marcas y totales dentro del gráfico
-      const brandElements = chart.querySelectorAll(brandSelector);
-      const registrationsElements = chart.querySelectorAll(totalSelector);
-
-      // Recorre las marcas y los totales, y los guarda en result
-      const result: object[] = [];
-      brandElements.forEach((brandElement, index) => {
-        const brand = brandElement.textContent;
-        const registrations =
-          registrationsElements[index].getAttribute('aria-label');
-        result.push({ brand, registrations });
-      });
-
-      return result;
-    });
-
-    // Cierro el navegador
-    await browser.close();
-
-    return result;
+    return ds;
   }
 
-  private async downloadByModel(dateId: MonthDateId): Promise<object[]> {
-    // Inicia el navegador
-    const browser: Browser = await puppeteer.launch({
-      headless: true, // Cambia a true si no necesitas ver la interacción
-      args: ['--no-sandbox', '--disable-setuid-sandbox'], // Argumentos para evitar problemas de permisos
-    });
+  private decodeDsr(
+    ds: DsrDataSet,
+    numCols: number,
+    period: string
+  ): Array<Array<string | number | null>> {
+    if (!Array.isArray(ds.PH) || ds.PH.length === 0 || !Array.isArray(ds.PH[0]?.DM0)) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: unexpected DSR structure (missing PH[0].DM0 array)`
+      );
+    }
 
-    // Abre una nueva pestaña
-    const page: Page = await browser.newPage();
+    const dm0 = ds.PH[0].DM0;
+    if (dm0.length === 0) {
+      return [];
+    }
 
-    // Configura el viewport (opcional)
-    await page.setViewport({ width: 1280, height: 9000 });
+    const valueDicts = ds.ValueDicts ?? {};
+    const schema = dm0[0].S ?? [];
+    const dictMap: Array<string | undefined> = Array.from(
+      { length: numCols },
+      (_, i) => schema[i]?.DN
+    );
 
-    // Navega a la página deseada
-    await page.goto(SOURCE_URL, { waitUntil: 'networkidle2' });
+    const rows: Array<Array<string | number | null>> = [];
+    let prev: Array<string | number | null> = Array(numCols).fill(null);
 
-    // Espero a que se muestren los selectores de los slicers
-    await page.waitForSelector('.slicer-dropdown-menu', { timeout: 10000 });
+    for (let rowIdx = 0; rowIdx < dm0.length; rowIdx++) {
+      const entry = dm0[rowIdx];
+      const compressed = entry.C ?? [];
+      const repeatMask = entry.R ?? 0;
+      const nullMask = entry.Ø ?? 0;
 
-    // Selecciono los selectores
-    await this.selectSelectors(page, dateId);
+      const rawVals: Array<string | number | null> = [];
+      let ci = 0;
 
-    // Espero 5 segundos a que cargue la página
-    await new Promise((resolve) => setTimeout(resolve, 5000));
+      for (let i = 0; i < numCols; i++) {
+        if ((nullMask & (1 << i)) !== 0) {
+          rawVals.push(null);
+        } else if ((repeatMask & (1 << i)) !== 0) {
+          rawVals.push(prev[i]);
+        } else {
+          if (ci >= compressed.length) {
+            throw new Error(
+              `[${EXTRACTOR_TAG}] ${period}: DSR decompression out of bounds at row ${rowIdx}, col ${i}`
+            );
+          }
+          rawVals.push(compressed[ci]);
+          ci += 1;
+        }
+      }
 
-    // Agrando el grafico
-    await page.evaluate(async () => {
-      const titleContainer = document.querySelectorAll(
-        'visual-container .visualTitleArea'
-      )[2];
-      (titleContainer as HTMLElement).click();
+      prev = rawVals;
 
-      // Espero 1 segundo a que se pinte la información
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // El boton es el segundo q aparece
-      const button = document.querySelectorAll('.vcPopOutBtn')[1];
-      (button as HTMLElement).click();
-    });
-
-    // Espero 1 segundo a que se pinte la información
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-
-    // Decargo la información de registros por marca
-    const result = await page.evaluate(async () => {
-      const chart = document.querySelectorAll('.cartesianChart')[1];
-
-      const modelSelector = '.y.axis .tick text title';
-      const totalSelector = '.columnChartUnclippedGraphicsContext .bar';
-
-      // Encuentra los modelos y totales dentro del gráfico
-      const modelElements = chart.querySelectorAll(modelSelector);
-      const registrationsElements = chart.querySelectorAll(totalSelector);
-
-      // Recorre los models y los totales, y los guarda en result
-      const result: object[] = [];
-      modelElements.forEach((modelElement, index) => {
-        const model = modelElement.textContent;
-        const registrations =
-          registrationsElements[index].getAttribute('aria-label');
-        result.push({ model, registrations });
+      const decodedRow = rawVals.map((val, i) => {
+        const dictName = dictMap[i];
+        if (dictName && typeof val === 'number' && valueDicts[dictName]) {
+          return valueDicts[dictName][val] ?? null;
+        }
+        return val;
       });
 
-      return result;
-    });
+      rows.push(decodedRow);
+    }
 
-    // Cierro el navegador
-    await browser.close();
+    return rows;
+  }
 
-    return result;
+  private async requestWithRetry<T>(
+    period: string,
+    url: string,
+    fn: () => Promise<T>
+  ): Promise<T> {
+    let lastError: unknown;
+
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        return await fn();
+      } catch (err) {
+        lastError = err;
+        const axiosErr = err as AxiosError;
+        const status = axiosErr.response?.status;
+        const retryable =
+          status === 429 ||
+          (status !== undefined && status >= 500) ||
+          status === undefined;
+
+        if (!retryable || attempt === MAX_RETRIES) {
+          break;
+        }
+
+        const delayMs = RETRY_BASE_DELAY_MS * attempt;
+        console.warn(
+          `[${EXTRACTOR_TAG}] ${period}: transient error (${status ?? axiosErr.code ?? 'network'}) calling ${url}, retrying ${attempt}/${MAX_RETRIES} in ${delayMs}ms`
+        );
+        await sleep(delayMs);
+      }
+    }
+
+    throw new Error(
+      `[${EXTRACTOR_TAG}] ${period}: request failed for ${url}: ${(lastError as Error)?.message ?? String(lastError)}`
+    );
   }
 }
 
