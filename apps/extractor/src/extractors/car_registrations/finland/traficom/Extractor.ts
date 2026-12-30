@@ -392,18 +392,38 @@ class Extractor extends MonthExtractor {
       await this.requestJson<unknown>('GET', `${PXWEB_BASE_URL}/${TABLE_080}`, period)
     );
 
-    const has010Year =
-      meta010.variables.find((v) => v.code === 'Vuosi')?.values.includes(yearStr) ??
-      false;
-    const has040Month =
-      meta040.variables.find((v) => v.code === 'Kuukausi')?.values.includes(pxMonth) ??
-      false;
-    const has050Month =
-      meta050.variables.find((v) => v.code === 'Kuukausi')?.values.includes(pxMonth) ??
-      false;
-    const has080Month =
-      meta080.variables.find((v) => v.code === 'Kuukausi')?.values.includes(pxMonth) ??
-      false;
+    const requireMetaVar = (
+      meta: z.infer<typeof PxTableMetaSchema>,
+      varCode: string,
+      table: string
+    ) => {
+      const variable = meta.variables.find((v) => v.code === varCode);
+      if (!variable) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period}: dimensión "${varCode}" no encontrada en metadata de ${table} (presentes: ${meta.variables.map((v) => v.code).join(', ')})`
+        );
+      }
+      return variable;
+    };
+
+    const has010Year = requireMetaVar(meta010, 'Vuosi', TABLE_010).values.includes(
+      yearStr
+    );
+    const has040Month = requireMetaVar(
+      meta040,
+      'Kuukausi',
+      TABLE_040
+    ).values.includes(pxMonth);
+    const has050Month = requireMetaVar(
+      meta050,
+      'Kuukausi',
+      TABLE_050
+    ).values.includes(pxMonth);
+    const has080Month = requireMetaVar(
+      meta080,
+      'Kuukausi',
+      TABLE_080
+    ).values.includes(pxMonth);
 
     const publishedFlags = [has010Year, has040Month, has050Month, has080Month];
     if (publishedFlags.every((f) => !f)) {
