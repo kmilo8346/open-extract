@@ -72,7 +72,27 @@ function extractNameUnitPairs(text: string): Array<{ name: string; units: number
       ''
     );
     name = name.replace(/\s+/g, ' ').trim();
-    const units = parseInt(match[2].replace(/[,\s]/g, ''), 10);
+    let numStr = match[2].replace(/\s+/g, '');
+    // Handle CPCA typos where a model's trailing digits are glued to a comma-formatted count
+    // (e.g. "长安CS7524,356辆" -> name="长安CS75", units=24356).
+    const commaIdx = numStr.indexOf(',');
+    if (commaIdx > 3) {
+      const prevUnits = pairs.length > 0 ? pairs[pairs.length - 1].units : null;
+      while (numStr.indexOf(',') > 3) {
+        name += numStr[0];
+        numStr = numStr.slice(1);
+      }
+      if (prevUnits !== null) {
+        while (
+          numStr.indexOf(',') > 1 &&
+          parseInt(numStr.replace(/,/g, ''), 10) > prevUnits
+        ) {
+          name += numStr[0];
+          numStr = numStr.slice(1);
+        }
+      }
+    }
+    const units = parseInt(numStr.replace(/,/g, ''), 10);
     if (name && !/^\d+$/.test(name) && Number.isFinite(units)) {
       pairs.push({ name, units });
     }
