@@ -538,7 +538,7 @@ class Extractor extends MonthExtractor {
       ByBrandSchema.parse({
         year,
         month,
-        brand: entry.name,
+        brand: entry.name.replace(/\*\s*$/, '').trim(),
         registrations: parseStrictInt(
           entry.raw_value,
           `${ctx} brand "${entry.name}"`
