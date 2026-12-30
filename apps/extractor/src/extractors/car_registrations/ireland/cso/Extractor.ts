@@ -287,11 +287,15 @@ function splitBrandAndModel(
   if (mappedBrand) {
     let model = trimmed;
     if (prefix === 'LAR') {
-      model = trimmed.replace(/^land\s*rover\b\s*/i, '').trim();
+      model = trimmed.replace(/^land[\s-]*rover\b\s*/i, '').trim();
     } else if (prefix === 'MGA') {
       model = trimmed.replace(/^mg\s+/i, '').trim();
+    } else if (prefix === 'VOL') {
+      model = trimmed.replace(/^volks?wagen\b\s*/i, '').trim();
     } else {
-      const escaped = mappedBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = mappedBrand
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\s+/g, '[\\s-]+');
       model = trimmed.replace(new RegExp(`^${escaped}\\b\\s*`, 'i'), '').trim();
     }
     return {
