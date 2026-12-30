@@ -633,8 +633,14 @@ class Extractor extends MonthExtractor {
     numCols: number,
     period: string
   ): Array<Array<string | number | null>> {
-    const dm0 = ds.PH?.[0]?.DM0;
-    if (!dm0 || dm0.length === 0) {
+    if (!Array.isArray(ds.PH) || ds.PH.length === 0 || !Array.isArray(ds.PH[0]?.DM0)) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: unexpected DSR structure (missing PH[0].DM0 array)`
+      );
+    }
+
+    const dm0 = ds.PH[0].DM0;
+    if (dm0.length === 0) {
       return [];
     }
 
