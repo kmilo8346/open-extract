@@ -115,7 +115,11 @@ async function searchListing(params: {
     });
 
     if (articles.length === 0) {
-      break;
+      // Una página del listado sin artículos indica un cambio de estructura
+      // del HTML o una respuesta inesperada, no "mes sin publicar".
+      throw new Error(
+        `UNRAE listing without articles (possible HTML change): ${baseUrl}?page=${page}`
+      );
     }
 
     let maxYmOnPage: number | null = null;

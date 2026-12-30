@@ -78,17 +78,38 @@ class Extractor extends MonthExtractor {
       return row.sort((a, b) => a.x - b.x);
     });
 
-    // Acepta tablas de 11 columnas (mes + YTD) y de 6 columnas (solo mes, desde enero 2026)
+    // Acepta tablas de 11 columnas (mes + YTD) y de 6 columnas (solo mes, desde enero 2026).
+    // Las filas sin dígitos (encabezados) se descartan; las filas con dígitos
+    // en formato inesperado lanzan error para no perder datos en silencio.
+    const invalidRows: string[] = [];
     rows = rows.filter((row) => {
       if (row.length !== 11 && row.length !== 6) {
         return false;
       }
       const regText = decodeURIComponent(row[1].R[0].T).trim();
       const shareText = decodeURIComponent(row[4].R[0].T).trim();
-      return (
-        ITALIAN_INT_REGEX.test(regText) && ITALIAN_FLOAT_REGEX.test(shareText)
-      );
+      const isValid =
+        ITALIAN_INT_REGEX.test(regText) && ITALIAN_FLOAT_REGEX.test(shareText);
+      if (!isValid && (/\d/.test(regText) || /\d/.test(shareText))) {
+        const brandText = decodeURIComponent(row[0].R[0].T).trim();
+        invalidRows.push(
+          `brand="${brandText}" registrations="${regText}" market_share="${shareText}"`
+        );
+      }
+      return isValid;
     });
+
+    if (invalidRows.length > 0) {
+      throw new Error(
+        `unrae_brand ${dateId.year}-${dateId.month}: ${invalidRows.length} fila(s) con formato numérico inesperado: ${invalidRows.join('; ')}`
+      );
+    }
+
+    if (rows.length === 0) {
+      throw new Error(
+        `unrae_brand ${dateId.year}-${dateId.month}: no se encontraron filas de marcas en el PDF`
+      );
+    }
 
     // Valido datos con zod
     const Schema = z
