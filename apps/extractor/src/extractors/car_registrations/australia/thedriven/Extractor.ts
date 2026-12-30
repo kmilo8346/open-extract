@@ -346,13 +346,11 @@ class Extractor extends MonthExtractor {
       if (currentSalesUrl) return;
       const text = $home(el).text().trim();
       const href = $home(el).attr('href') || '';
-      const allowedUrl = parseAllowedTheDrivenUrl(href);
       if (
-        allowedUrl &&
         /ev sales data/i.test(text) &&
-        /australian-electric-vehicle-sales-by-month/i.test(allowedUrl)
+        /australian-electric-vehicle-sales-by-month/i.test(href)
       ) {
-        currentSalesUrl = allowedUrl;
+        currentSalesUrl = assertAllowedTheDrivenUrl(href);
       }
     });
 
@@ -377,13 +375,11 @@ class Extractor extends MonthExtractor {
       if (linkedYearUrl) return;
       const text = $current(el).text().trim();
       const href = $current(el).attr('href') || '';
-      const allowedUrl = parseAllowedTheDrivenUrl(href);
       if (
-        allowedUrl &&
         text === String(year) &&
-        /australian-electric-vehicle-sales-by-month/i.test(allowedUrl)
+        /australian-electric-vehicle-sales-by-month/i.test(href)
       ) {
-        linkedYearUrl = allowedUrl;
+        linkedYearUrl = assertAllowedTheDrivenUrl(href);
       }
     });
 
