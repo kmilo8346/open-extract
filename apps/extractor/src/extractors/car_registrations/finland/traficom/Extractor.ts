@@ -803,7 +803,11 @@ class Extractor extends MonthExtractor {
       ) ?? 0;
 
     const diff010Vs050 = Math.abs(passengerCarsTotal050 - passengerCarsTotal010);
-    if (diff010Vs050 > MAX_010_TOLERANCE) {
+    const bevDiff010Vs050 = Math.abs(bev050 - bev010);
+    if (
+      diff010Vs050 > MAX_010_TOLERANCE ||
+      bevDiff010Vs050 > MAX_010_TOLERANCE
+    ) {
       throw new Error(
         `[${EXTRACTOR_TAG}] ${period}: desfase excesivo entre ${TABLE_010} (total=${passengerCarsTotal010}, bev=${bev010}) y ${TABLE_050} (total=${passengerCarsTotal050}, bev=${bev050})`
       );
@@ -1088,7 +1092,11 @@ class Extractor extends MonthExtractor {
       ) ?? 0;
 
     const diff040Vs050 = Math.abs(passengerCarsTotal040 - passengerCarsTotal050);
-    if (diff040Vs050 > MAX_010_TOLERANCE) {
+    const bevDiff040Vs050 = Math.abs(bev040 - bev050);
+    if (
+      diff040Vs050 > MAX_010_TOLERANCE ||
+      bevDiff040Vs050 > MAX_010_TOLERANCE
+    ) {
       throw new Error(
         `[${EXTRACTOR_TAG}] ${period}: desfase excesivo entre ${TABLE_050} (total=${passengerCarsTotal050}, bev=${bev050}) y ${TABLE_040} (total=${passengerCarsTotal040}, bev=${bev040})`
       );
