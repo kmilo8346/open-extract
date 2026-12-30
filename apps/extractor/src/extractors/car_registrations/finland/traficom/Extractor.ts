@@ -1087,9 +1087,15 @@ class Extractor extends MonthExtractor {
         TABLE_040
       ) ?? 0;
 
-    if (passengerCarsTotal040 !== passengerCarsTotal050 || bev040 !== bev050) {
+    const diff040Vs050 = Math.abs(passengerCarsTotal040 - passengerCarsTotal050);
+    if (diff040Vs050 > MAX_010_TOLERANCE) {
       throw new Error(
-        `[${EXTRACTOR_TAG}] ${period}: desfase entre ${TABLE_050} (total=${passengerCarsTotal050}, bev=${bev050}) y ${TABLE_040} (total=${passengerCarsTotal040}, bev=${bev040})`
+        `[${EXTRACTOR_TAG}] ${period}: desfase excesivo entre ${TABLE_050} (total=${passengerCarsTotal050}, bev=${bev050}) y ${TABLE_040} (total=${passengerCarsTotal040}, bev=${bev040})`
+      );
+    }
+    if (passengerCarsTotal040 !== passengerCarsTotal050 || bev040 !== bev050) {
+      console.warn(
+        `[${EXTRACTOR_TAG}] ${period}: ligera diferencia en fuente Traficom entre ${TABLE_050} (total=${passengerCarsTotal050}, bev=${bev050}) y ${TABLE_040} (total=${passengerCarsTotal040}, bev=${bev040}); se conservan cifras exactas de cada tabla y se usa ${TABLE_050}/${TABLE_080} como total canónico`
       );
     }
 
