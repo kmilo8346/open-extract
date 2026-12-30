@@ -9,6 +9,7 @@ import {
 } from '../../../../lib';
 
 const HOME_URL = 'https://thedriven.io/';
+const ALLOWED_HOSTS = new Set(['thedriven.io', 'www.thedriven.io']);
 const MIN_YEAR = 2024;
 const MODELS_START_YEAR = 2025;
 const GROUPS_START_YEAR = 2026;
@@ -124,16 +125,46 @@ const MonthlyTotalSchema = z
   })
   .strict();
 
+function parseAllowedTheDrivenUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl, HOME_URL);
+    if (
+      parsed.protocol !== 'https:' ||
+      !ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())
+    ) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function assertAllowedTheDrivenUrl(rawUrl: string): string {
+  const safeUrl = parseAllowedTheDrivenUrl(rawUrl);
+  if (!safeUrl) {
+    throw new Error(`Disallowed URL outside thedriven.io: "${rawUrl}"`);
+  }
+  return safeUrl;
+}
+
 async function fetchHtmlWithRetry(
   url: string
 ): Promise<{ html: string; finalUrl: string }> {
+  const safeUrl = assertAllowedTheDrivenUrl(url);
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const response = await axios.get<string>(url, {
+      const response = await axios.get<string>(safeUrl, {
         responseType: 'text',
         timeout: 30_000,
         maxRedirects: 5,
+        beforeRedirect: (options: { href?: string; protocol?: string; hostname?: string }) => {
+          const target =
+            options.href ||
+            `${options.protocol || ''}//${options.hostname || ''}`;
+          assertAllowedTheDrivenUrl(target);
+        },
         headers: {
           'User-Agent': USER_AGENT,
           Accept:
@@ -145,11 +176,12 @@ async function fetchHtmlWithRetry(
         typeof response.data !== 'string' ||
         response.data.trim().length === 0
       ) {
-        throw new Error(`Empty HTML response from ${url}`);
+        throw new Error(`Empty HTML response from ${safeUrl}`);
       }
-      const finalUrl: string =
+      const finalUrl: string = assertAllowedTheDrivenUrl(
         (response.request as { res?: { responseUrl?: string } })?.res
-          ?.responseUrl || url;
+          ?.responseUrl || safeUrl
+      );
       return { html: response.data, finalUrl };
     } catch (error) {
       lastError = error;
@@ -314,11 +346,13 @@ class Extractor extends MonthExtractor {
       if (currentSalesUrl) return;
       const text = $home(el).text().trim();
       const href = $home(el).attr('href') || '';
+      const allowedUrl = parseAllowedTheDrivenUrl(href);
       if (
+        allowedUrl &&
         /ev sales data/i.test(text) &&
-        /australian-electric-vehicle-sales-by-month/i.test(href)
+        /australian-electric-vehicle-sales-by-month/i.test(allowedUrl)
       ) {
-        currentSalesUrl = href;
+        currentSalesUrl = allowedUrl;
       }
     });
 
@@ -343,11 +377,13 @@ class Extractor extends MonthExtractor {
       if (linkedYearUrl) return;
       const text = $current(el).text().trim();
       const href = $current(el).attr('href') || '';
+      const allowedUrl = parseAllowedTheDrivenUrl(href);
       if (
+        allowedUrl &&
         text === String(year) &&
-        /australian-electric-vehicle-sales-by-month/i.test(href)
+        /australian-electric-vehicle-sales-by-month/i.test(allowedUrl)
       ) {
-        linkedYearUrl = href;
+        linkedYearUrl = allowedUrl;
       }
     });
 
