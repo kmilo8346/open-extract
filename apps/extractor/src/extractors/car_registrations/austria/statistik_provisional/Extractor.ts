@@ -296,7 +296,7 @@ class Extractor extends DayExtractor {
           day,
           brand: brand.toUpperCase(),
           registrations: roundedCount,
-          market_share: parseFloat(share.toFixed(2)),
+          market_share: share,
         })
       );
     }

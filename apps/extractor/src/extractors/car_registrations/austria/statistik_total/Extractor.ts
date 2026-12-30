@@ -119,7 +119,7 @@ function parseShare(value: unknown, label: string, context: string): number {
       )}`
     );
   }
-  return parseFloat(value.toFixed(2));
+  return value;
 }
 
 function cellText(value: unknown): string {
