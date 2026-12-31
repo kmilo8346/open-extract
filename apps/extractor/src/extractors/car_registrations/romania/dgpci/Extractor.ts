@@ -74,6 +74,20 @@ type AceaCategoryCode =
   | 'trailer'
   | 'tractor';
 
+const EXPECTED_ACEA_CODES: readonly AceaCategoryCode[] = [
+  'moped',
+  'motorcycle',
+  'passenger_car',
+  'lcv',
+  'mcv',
+  'hcv',
+  'bus',
+  'special_vehicle',
+  'semitrailer',
+  'trailer',
+  'tractor',
+];
+
 const VEHICLE_FILE_CLASS_MAP: Array<{
   pattern: RegExp;
   vehicleClass: VehicleClass;
@@ -750,7 +764,7 @@ class Extractor extends MonthExtractor {
     if (!matchedFile.urlFileName) {
       throw new Error(
         `[${EXTRACTOR_TAG}] ${period}: matched archive attachment "${
-          matchedFile.fileName ?? '(unnamed)'
+          matchedFile.name ?? '(unnamed)'
         }" in post "${matchedTitle}" has no urlFileName`
       );
     }
@@ -868,14 +882,14 @@ class Extractor extends MonthExtractor {
       );
     });
 
-    const missingAceaCodes = ACEA_CATEGORY_RULES.map((r) => r.code).filter(
+    const missingAceaCodes = EXPECTED_ACEA_CODES.filter(
       (code) => !seenCodes.has(code)
     );
     if (missingAceaCodes.length > 0) {
       throw new Error(
         `[${EXTRACTOR_TAG}] ${period}/${fileName}: missing expected ACEA categories (${missingAceaCodes.join(
           ', '
-        )}); got ${seenCodes.size}/${ACEA_CATEGORY_RULES.length}`
+        )}); got ${seenCodes.size}/${EXPECTED_ACEA_CODES.length}`
       );
     }
 
@@ -1298,7 +1312,7 @@ class Extractor extends MonthExtractor {
       );
     }
     const foundVehicleClasses = new Set(vehicleFiles.map((f) => f.vehicleClass));
-    const missingVehicleClasses = VEHICLE_FILE_MATCHERS.map(
+    const missingVehicleClasses = VEHICLE_FILE_CLASS_MAP.map(
       (m) => m.vehicleClass
     ).filter((vc) => !foundVehicleClasses.has(vc));
     if (missingVehicleClasses.length > 0) {
