@@ -841,6 +841,11 @@ class Extractor extends MonthExtractor {
         }
       }
 
+      if (seenCodes.has(code)) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period}/${fileName}: duplicate ACEA category "${code}" (label "${label}")`
+        );
+      }
       seenCodes.add(code);
       results.push(
         AceaSummarySchema.parse({
@@ -854,9 +859,14 @@ class Extractor extends MonthExtractor {
       );
     });
 
-    if (results.length < 10 || !seenCodes.has('passenger_car')) {
+    const missingAceaCodes = ACEA_CATEGORY_RULES.map((r) => r.code).filter(
+      (code) => !seenCodes.has(code)
+    );
+    if (missingAceaCodes.length > 0) {
       throw new Error(
-        `[${EXTRACTOR_TAG}] ${period}/${fileName}: expected >=10 ACEA categories including passenger_car, got ${results.length}`
+        `[${EXTRACTOR_TAG}] ${period}/${fileName}: missing expected ACEA categories (${missingAceaCodes.join(
+          ', '
+        )}); got ${seenCodes.size}/${ACEA_CATEGORY_RULES.length}`
       );
     }
 
