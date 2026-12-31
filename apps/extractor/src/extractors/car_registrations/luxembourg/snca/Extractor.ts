@@ -27,8 +27,6 @@ const REQUIRED_COLUMNS = [
   'CODCRB',
   'LIBCRB',
   'INFOUTI',
-  'CO2WLTP',
-  'AUTOELEC',
   'PKW',
 ] as const;
 
@@ -571,11 +569,16 @@ class Extractor extends MonthExtractor {
         fileData.path
       );
 
-      const rawCo2 = parseOptionalNonNegativeNumber(row[colIndex['CO2WLTP']]);
-      const co2 = rawCo2 !== null ? rawCo2 : fuelGroup === 'BEV' ? 0 : null;
-      const electricRange = parseOptionalNonNegativeNumber(
-        row[colIndex['AUTOELEC']]
-      );
+      const hasCo2WltpCol = colIndex['CO2WLTP'] !== undefined;
+      const rawCo2 = hasCo2WltpCol
+        ? parseOptionalNonNegativeNumber(row[colIndex['CO2WLTP']])
+        : null;
+      const co2 =
+        rawCo2 !== null ? rawCo2 : hasCo2WltpCol && fuelGroup === 'BEV' ? 0 : null;
+      const electricRange =
+        colIndex['AUTOELEC'] !== undefined
+          ? parseOptionalNonNegativeNumber(row[colIndex['AUTOELEC']])
+          : null;
       const powerKw = parseOptionalNonNegativeNumber(row[colIndex['PKW']]);
 
       if (vehicleClass === 'CAR') {
