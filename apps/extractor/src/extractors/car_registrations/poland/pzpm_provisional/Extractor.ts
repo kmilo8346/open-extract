@@ -274,6 +274,29 @@ class Extractor extends DayExtractor {
       }
     }
 
+    // Fallback by Y-proximity to the "10/20" label token when the multi-line
+    // label wraps slightly higher than the numeric cells (e.g. 2026-08-10, 2026-11-10)
+    if (businessDaysInPeriod === null) {
+      const periodLabelToken = tokens.find(
+        (t) => t.x >= midX && normalizeKey(t.text).includes('10/20')
+      );
+      if (periodLabelToken) {
+        const nearbyNums = tokens
+          .filter(
+            (t) =>
+              t.x >= midX &&
+              t.x > periodLabelToken.x &&
+              Math.abs(t.y - periodLabelToken.y) <= 0.6
+          )
+          .sort((a, b) => a.x - b.x)
+          .map((t) => parseNullableNumber(t.text))
+          .filter((n): n is number => n !== null && n >= 1 && n <= 20);
+        if (nearbyNums.length > 0) {
+          businessDaysInPeriod = Math.round(nearbyNums[0]);
+        }
+      }
+    }
+
     // Locate the 4 vehicle rows by their Polish label token on the left side
     const targets: {
       vehicle_type: z.infer<typeof PartialTotalSchema>['vehicle_type'];
