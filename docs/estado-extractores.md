@@ -40,3 +40,23 @@ Cómo reparar: `.agents/skills/reparar-extractor/SKILL.md`.
 | Tailandia     | evchu                                                              | Listo     | 2026-11                  | reemplaza `autolifethailand` (sin OpenAI/OCR); 2021-01..2026-11 (71 meses, 2.917 filas por modelo + 23 totales mensuales 2025-01..2026-11) |
 | Turquía       | osd                                                                | Listo     | 2026-10                  | extractors #2, data #8                                                                  |
 | USA           | motor_intelligence                                                 | Listo     | 2026-11                  | 2023-01..2026-11 (47 meses, 2.241 filas; 2023-04 parcial en `_other_data.json`: Tesla + 12 marcas oficiales mensuales, sin captura en archive.org para marcas trimestrales) |
+
+## Países nuevos por agregar
+
+| País                   | Estado    |
+| ---------------------- | --------- |
+| Bulgaria               | Pendiente |
+| Canadá                 | Pendiente |
+| Colombia               | Pendiente |
+| Croacia                | Pendiente |
+| Emiratos Árabes Unidos | Pendiente |
+| Eslovaquia             | Pendiente |
+| Eslovenia              | Pendiente |
+| Estonia                | Pendiente |
+| Filipinas              | Pendiente |
+| Hungría                | Pendiente |
+| India                  | Pendiente |
+| Lituania               | Pendiente |
+| Serbia                 | Pendiente |
+| Taiwán                 | Pendiente |
+| Uruguay                | Pendiente |
