@@ -946,10 +946,24 @@ class Extractor extends MonthExtractor {
         if (normA === 'COUNTY') return;
       }
 
-      const rawCount = cells[colTotal];
-      if (!rawCount || rawCount.trim() === '') return;
-      const count = Math.trunc(Number(rawCount));
-      if (!Number.isFinite(count) || count <= 0) return;
+      const rawCount = (cells[colTotal] ?? '').trim();
+      if (!rawCount) {
+        if (
+          cleanNullableText(cells[colCounty]) ||
+          cleanNullableText(cells[colBrand])
+        ) {
+          throw new Error(
+            `[${EXTRACTOR_TAG}] ${period}/${fileName}: missing TOTAL count at row ${rowIdx}`
+          );
+        }
+        return;
+      }
+      const count = Number(rawCount);
+      if (!Number.isInteger(count) || count <= 0) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period}/${fileName}: invalid TOTAL count "${rawCount}" at row ${rowIdx}`
+        );
+      }
 
       const regType = classifyRegistrationType(cells[colRegType] || '');
       if (regType === 'new') {
@@ -1106,10 +1120,24 @@ class Extractor extends MonthExtractor {
         if (normA === 'COUNTY') return;
       }
 
-      const rawCount = cells[colTotal];
-      if (!rawCount || rawCount.trim() === '') return;
-      const count = Math.trunc(Number(rawCount));
-      if (!Number.isFinite(count) || count <= 0) return;
+      const rawCount = (cells[colTotal] ?? '').trim();
+      if (!rawCount) {
+        if (
+          cleanNullableText(cells[colCounty]) ||
+          cleanNullableText(cells[colBrand])
+        ) {
+          throw new Error(
+            `[${EXTRACTOR_TAG}] ${period}/${fileName}: missing TOTAL count at row ${rowIdx}`
+          );
+        }
+        return;
+      }
+      const count = Number(rawCount);
+      if (!Number.isInteger(count) || count <= 0) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period}/${fileName}: invalid TOTAL count "${rawCount}" at row ${rowIdx}`
+        );
+      }
 
       const brandRaw = cleanNullableText(cells[colBrand]) || 'UNKNOWN';
       const brand = normalizeBrand(brandRaw);
