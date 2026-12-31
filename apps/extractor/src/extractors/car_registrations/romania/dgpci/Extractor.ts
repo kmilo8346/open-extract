@@ -815,6 +815,7 @@ class Extractor extends MonthExtractor {
 
     const results: z.infer<typeof AceaSummarySchema>[] = [];
     const seenCodes = new Set<AceaCategoryCode>();
+    let sawTotalRow = false;
     let totalRowVal: number | null = null;
 
     iterateWorksheetRows(sheetXml, sharedStrings, (_rowIdx, cells) => {
@@ -823,11 +824,12 @@ class Extractor extends MonthExtractor {
 
       const normLabel = normalizeAsciiUpper(label);
       if (normLabel === 'TOTAL') {
-        if (totalRowVal !== null) {
+        if (sawTotalRow) {
           throw new Error(
             `[${EXTRACTOR_TAG}] ${period}/${fileName}: duplicate Total row in Acea.xlsx`
           );
         }
+        sawTotalRow = true;
         // DGPCI OpenTBS exports write <f>SUM(C8:C18)</f> without a cached <v>;
         // only cross-check when a cached value is present, and reject invalid/zero mismatches.
         if (cells['C'] !== undefined) {
@@ -894,6 +896,12 @@ class Extractor extends MonthExtractor {
         `[${EXTRACTOR_TAG}] ${period}/${fileName}: missing expected ACEA categories (${missingAceaCodes.join(
           ', '
         )}); got ${seenCodes.size}/${EXPECTED_ACEA_CODES.length}`
+      );
+    }
+
+    if (!sawTotalRow) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}/${fileName}: missing official Total row in Acea.xlsx`
       );
     }
 
