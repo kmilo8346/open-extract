@@ -394,8 +394,16 @@ function parseBlock(
       context,
       uppercaseName
     );
+    // In single-"Pozycja" tables (2019–2024 brands), the published Pozycja column
+    // is the YTD rank; recompute monthly rank from monthly registrations so
+    // period_type='month' is accurately ranked.
+    const rankedMonth = monthRes.entries
+      .filter((e) => !e.is_other)
+      .sort((a, b) => b.registrations - a.registrations)
+      .map((e, idx) => ({ ...e, rank: idx + 1 }));
+    const otherMonth = monthRes.entries.filter((e) => e.is_other);
     return {
-      entries: [...monthRes.entries, ...ytdRes.entries],
+      entries: [...rankedMonth, ...otherMonth, ...ytdRes.entries],
       monthTotal: monthRes.total,
       ytdTotal: ytdRes.total,
     };
