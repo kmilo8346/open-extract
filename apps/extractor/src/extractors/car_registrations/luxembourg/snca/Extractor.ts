@@ -55,6 +55,7 @@ interface DataPublicResource {
   format?: string;
   url?: string;
   filesize?: number | null;
+  last_modified?: string | null;
 }
 
 interface DataPublicDataset {
@@ -186,12 +187,17 @@ async function fetchWithRetry<T>(
   );
 }
 
-function extractResourceYm(resource: DataPublicResource): number | null {
+function extractResourceInfo(
+  resource: DataPublicResource
+): { ym: number; version: number } | null {
   const candidates = [resource.title ?? '', resource.url ?? ''];
   for (const text of candidates) {
-    const match = text.match(/operations[_-]delta[_-](\d{6})\.xlsx/i);
+    const match = text.match(/operations?[_-]delta[_-](\d{6})(?:\.v(\d+))?\.xlsx/i);
     if (match) {
-      return Number(match[1]);
+      return {
+        ym: Number(match[1]),
+        version: match[2] ? Number(match[2]) : 1,
+      };
     }
   }
   return null;
@@ -396,10 +402,18 @@ class Extractor extends MonthExtractor {
 
     const xlsxResources = dataset.resources
       .filter((r) => (r.format ?? '').toLowerCase() === 'xlsx')
-      .map((r) => ({ resource: r, ym: extractResourceYm(r) }))
+      .map((r) => {
+        const info = extractResourceInfo(r);
+        return info ? { resource: r, ym: info.ym, version: info.version } : null;
+      })
       .filter(
-        (entry): entry is { resource: DataPublicResource; ym: number } =>
-          entry.ym !== null
+        (
+          entry
+        ): entry is {
+          resource: DataPublicResource;
+          ym: number;
+          version: number;
+        } => entry !== null
       );
 
     if (xlsxResources.length === 0) {
@@ -408,8 +422,8 @@ class Extractor extends MonthExtractor {
       );
     }
 
-    const match = xlsxResources.find((entry) => entry.ym === targetYm);
-    if (!match) {
+    const matching = xlsxResources.filter((entry) => entry.ym === targetYm);
+    if (matching.length === 0) {
       const maxYm = Math.max(...xlsxResources.map((e) => e.ym));
       const minYm = Math.min(...xlsxResources.map((e) => e.ym));
       if (targetYm > maxYm || targetYm < minYm) {
@@ -420,6 +434,14 @@ class Extractor extends MonthExtractor {
       );
       return null;
     }
+
+    matching.sort((a, b) => {
+      if (b.version !== a.version) return b.version - a.version;
+      return (b.resource.last_modified ?? '').localeCompare(
+        a.resource.last_modified ?? ''
+      );
+    });
+    const match = matching[0];
 
     const fileUrl = match.resource.url;
     if (!fileUrl) {
