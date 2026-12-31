@@ -1239,9 +1239,15 @@ class Extractor extends MonthExtractor {
         ).join(', ')})`
       );
     }
-    if (!vehicleFiles.some((f) => f.vehicleClass === 'passenger_car')) {
+    const foundVehicleClasses = new Set(vehicleFiles.map((f) => f.vehicleClass));
+    const missingVehicleClasses = VEHICLE_FILE_MATCHERS.map(
+      (m) => m.vehicleClass
+    ).filter((vc) => !foundVehicleClasses.has(vc));
+    if (missingVehicleClasses.length > 0) {
       throw new Error(
-        `[${EXTRACTOR_TAG}] ${period}: Autoturisme.xlsx missing from archive`
+        `[${EXTRACTOR_TAG}] ${period}: missing vehicle workbooks (${missingVehicleClasses.join(
+          ', '
+        )}) in archive (found: ${Array.from(xlsxFiles.keys()).join(', ')})`
       );
     }
     if (!radieriFile) {
