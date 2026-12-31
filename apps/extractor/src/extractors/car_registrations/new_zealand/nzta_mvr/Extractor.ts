@@ -537,17 +537,73 @@ class Extractor extends MonthExtractor {
       );
     }
 
-    const byModel = payload.by_model.map((r) =>
-      ModelOutputSchema.parse({ year, month, ...r })
+    const aggregate = <T extends { registrations?: number }>(
+      rows: T[],
+      keyFn: (row: T) => string
+    ): T[] => {
+      const map = new Map<string, T>();
+      for (const row of rows) {
+        const key = keyFn(row);
+        const existing = map.get(key);
+        if (existing) {
+          existing.registrations =
+            (existing.registrations ?? 0) + (row.registrations ?? 0);
+        } else {
+          map.set(key, { ...row });
+        }
+      }
+      return Array.from(map.values());
+    };
+
+    const byModel = aggregate(
+      payload.by_model.map((r) =>
+        ModelOutputSchema.parse({ year, month, ...r })
+      ),
+      (r) =>
+        [
+          r.import_status,
+          r.vehicle_type,
+          r.body_type ?? '',
+          r.brand ?? '',
+          r.model ?? '',
+          r.motive_power ?? '',
+        ].join('\u0000')
     );
-    const byRegion = payload.by_region.map((r) =>
-      RegionOutputSchema.parse({ year, month, ...r })
+    const byRegion = aggregate(
+      payload.by_region.map((r) =>
+        RegionOutputSchema.parse({ year, month, ...r })
+      ),
+      (r) =>
+        [
+          r.import_status,
+          r.vehicle_type,
+          r.region ?? '',
+          r.motive_power ?? '',
+        ].join('\u0000')
     );
-    const byUsage = payload.by_usage.map((r) =>
-      UsageOutputSchema.parse({ year, month, ...r })
+    const byUsage = aggregate(
+      payload.by_usage.map((r) =>
+        UsageOutputSchema.parse({ year, month, ...r })
+      ),
+      (r) =>
+        [
+          r.import_status,
+          r.vehicle_type,
+          r.vehicle_usage ?? '',
+          r.motive_power ?? '',
+        ].join('\u0000')
     );
-    const byOrigin = payload.by_origin.map((r) =>
-      OriginOutputSchema.parse({ year, month, ...r })
+    const byOrigin = aggregate(
+      payload.by_origin.map((r) =>
+        OriginOutputSchema.parse({ year, month, ...r })
+      ),
+      (r) =>
+        [
+          r.import_status,
+          r.vehicle_type,
+          r.original_country ?? '',
+          r.previous_country ?? '',
+        ].join('\u0000')
     );
 
     const sum = (arr: Array<{ registrations?: number }>): number =>
