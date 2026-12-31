@@ -19,6 +19,7 @@
     "json2csv": "^6.0.0-alpha.2",
     "lodash": "^4.17.21",
     "node-pg-migrate": "^9.0.1",
+    "node-unrar-js": "^2.0.2",
     "openai": "^4.73.0",
     "papaparse": "^5.4.1",
     "pdf-parse": "^1.1.1",
