@@ -809,10 +809,19 @@ class Extractor extends MonthExtractor {
 
       const normLabel = normalizeAsciiUpper(label);
       if (normLabel === 'TOTAL') {
-        const val = Number(cells['C']);
-        if (Number.isFinite(val) && val > 0) {
-          totalRowVal = Math.trunc(val);
+        if (totalRowVal !== null) {
+          throw new Error(
+            `[${EXTRACTOR_TAG}] ${period}/${fileName}: duplicate Total row in Acea.xlsx`
+          );
         }
+        const rawTotal = (cells['C'] ?? '').trim();
+        const val = Number(rawTotal);
+        if (!rawTotal || !Number.isInteger(val) || val < 0) {
+          throw new Error(
+            `[${EXTRACTOR_TAG}] ${period}/${fileName}: invalid Total row value "${cells['C'] ?? ''}" in Acea.xlsx`
+          );
+        }
+        totalRowVal = val;
         return;
       }
 
@@ -870,13 +879,17 @@ class Extractor extends MonthExtractor {
       );
     }
 
-    if (totalRowVal !== null) {
-      const sum = results.reduce((acc, r) => acc + r.new_registrations, 0);
-      if (sum !== totalRowVal) {
-        throw new Error(
-          `[${EXTRACTOR_TAG}] ${period}/${fileName}: ACEA category sum (${sum}) != Total row (${totalRowVal})`
-        );
-      }
+    if (totalRowVal === null) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}/${fileName}: missing official Total row in Acea.xlsx`
+      );
+    }
+
+    const sum = results.reduce((acc, r) => acc + r.new_registrations, 0);
+    if (sum !== totalRowVal) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}/${fileName}: ACEA category sum (${sum}) != Total row (${totalRowVal})`
+      );
     }
 
     return results;
