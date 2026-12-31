@@ -135,15 +135,9 @@ interface RegistrationAccumulator {
   registration_type: string;
   eu_category: string | null;
   brand: string;
-  brand_raw: string;
   model: string | null;
-  subcategory: string | null;
   fuel_group: FuelGroup;
-  fuel_raw: string | null;
-  traction_type: string | null;
   owner_type: OwnerType;
-  county: string;
-  manufacture_year: number | null;
   registrations: number;
   powerSum: number;
   powerCount: number;
@@ -159,13 +153,9 @@ interface DeregistrationAccumulator {
   national_category: string | null;
   eu_category: string | null;
   brand: string;
-  brand_raw: string;
   model: string | null;
   fuel_group: FuelGroup;
-  fuel_raw: string | null;
   reason: string;
-  county: string;
-  manufacture_year: number | null;
   deregistrations: number;
 }
 
@@ -188,9 +178,7 @@ const RegistrationSchema = z
     registration_type: z.string().trim().min(1),
     eu_category: z.string().trim().min(1).nullable(),
     brand: z.string().trim().min(1),
-    brand_raw: z.string().trim().min(1),
     model: z.string().trim().min(1).nullable(),
-    subcategory: z.string().trim().min(1).nullable(),
     fuel_group: z.enum([
       'bev',
       'hybrid_petrol',
@@ -203,11 +191,7 @@ const RegistrationSchema = z
       'other',
       'none',
     ]),
-    fuel_raw: z.string().trim().min(1).nullable(),
-    traction_type: z.string().trim().min(1).nullable(),
     owner_type: z.enum(['private', 'company', 'diplomatic', 'other', 'unknown']),
-    county: z.string().trim().min(1),
-    manufacture_year: z.number().int().nullable(),
     registrations: z.number().int().positive(),
     avg_power_kw: z.number().nonnegative().nullable(),
     avg_engine_cc: z.number().nonnegative().nullable(),
@@ -223,7 +207,6 @@ const DeregistrationSchema = z
     national_category: z.string().trim().min(1).nullable(),
     eu_category: z.string().trim().min(1).nullable(),
     brand: z.string().trim().min(1),
-    brand_raw: z.string().trim().min(1),
     model: z.string().trim().min(1).nullable(),
     fuel_group: z.enum([
       'bev',
@@ -237,10 +220,7 @@ const DeregistrationSchema = z
       'other',
       'none',
     ]),
-    fuel_raw: z.string().trim().min(1).nullable(),
     reason: z.string().trim().min(1),
-    county: z.string().trim().min(1),
-    manufacture_year: z.number().int().nullable(),
     deregistrations: z.number().int().positive(),
   })
   .strict();
@@ -529,15 +509,6 @@ function parseOptionalPositiveNum(val: string | undefined): number | null {
   if (!trimmed) return null;
   const n = Number(trimmed.replace(',', '.'));
   if (!Number.isFinite(n) || n <= 0) return null;
-  return n;
-}
-
-function parseOptionalYear(val: string | undefined): number | null {
-  if (!val) return null;
-  const trimmed = val.trim();
-  if (!trimmed) return null;
-  const n = Math.trunc(Number(trimmed));
-  if (!Number.isFinite(n) || n < 1900 || n > 2100) return null;
   return n;
 }
 
@@ -942,14 +913,11 @@ class Extractor extends MonthExtractor {
     let colCounty = 'A';
     let colBrand = 'B';
     let colModel = 'F';
-    let colSubcat = 'G';
     let colCc = 'J';
     let colPower = 'K';
     let colFuel = 'L';
-    let colTraction = 'M';
     let colWeight = 'O';
     let colMaxWeight = 'Q';
-    let colMfgYear = 'T';
     let colOwner = 'U';
     let colRegType = 'Z';
     let colDateRo = 'AB';
@@ -973,14 +941,11 @@ class Extractor extends MonthExtractor {
             if (h === 'JUDET') colCounty = col;
             else if (h === 'MARCA') colBrand = col;
             else if (h === 'DENUMIRE COMERCIALA') colModel = col;
-            else if (h === 'SUBCATEGORIE') colSubcat = col;
             else if (h === 'CAPACITATE CILINDRICA') colCc = col;
             else if (h.startsWith('PUTERE')) colPower = col;
             else if (h === 'COMBUSTIBIL') colFuel = col;
-            else if (h === 'TIP TRACTIUNE') colTraction = col;
             else if (h === 'MASA PROPRIE') colWeight = col;
             else if (h === 'MASA MAXIMA AUTORIZATA') colMaxWeight = col;
-            else if (h === 'AN FABRICATIE') colMfgYear = col;
             else if (h === 'DETINATOR') colOwner = col;
             else if (h === 'MOTIV DE INMATRICULARE') colRegType = col;
             else if (h.startsWith('DATA INMATRICULARII IN ROMANIA'))
@@ -1033,29 +998,18 @@ class Extractor extends MonthExtractor {
       const brandRaw = cleanNullableText(cells[colBrand]) || 'UNKNOWN';
       const brand = normalizeBrand(brandRaw);
       const model = cleanNullableText(cells[colModel]);
-      const subcategory = cleanNullableText(cells[colSubcat]);
-      const fuelRaw = cleanNullableText(cells[colFuel]);
-      const fuelGroup = classifyFuel(fuelRaw);
-      const tractionType = cleanNullableText(cells[colTraction]);
+      const fuelGroup = classifyFuel(cleanNullableText(cells[colFuel]));
       const ownerType = classifyOwnerType(cells[colOwner] || '');
-      const county = cleanNullableText(cells[colCounty]) || 'UNKNOWN';
       const euCategory = cleanNullableText(cells[colEuCat]);
-      const mfgYear = parseOptionalYear(cells[colMfgYear]);
 
       const key = [
         vehicleClass,
         regType,
         euCategory ?? '',
         brand,
-        brandRaw,
         model ?? '',
-        subcategory ?? '',
         fuelGroup,
-        fuelRaw ?? '',
-        tractionType ?? '',
         ownerType,
-        county,
-        mfgYear ?? '',
       ].join('\x1f');
 
       let acc = groups.get(key);
@@ -1065,15 +1019,9 @@ class Extractor extends MonthExtractor {
           registration_type: regType,
           eu_category: euCategory,
           brand,
-          brand_raw: brandRaw,
           model,
-          subcategory,
           fuel_group: fuelGroup,
-          fuel_raw: fuelRaw,
-          traction_type: tractionType,
           owner_type: ownerType,
-          county,
-          manufacture_year: mfgYear,
           registrations: 0,
           powerSum: 0,
           powerCount: 0,
@@ -1138,7 +1086,6 @@ class Extractor extends MonthExtractor {
     let colModel = 'F';
     let colNatCat = 'G';
     let colFuel = 'M';
-    let colMfgYear = 'U';
     let colEuCat = 'X';
     let colReason = 'Y';
     let colTotal = 'Z';
@@ -1158,7 +1105,6 @@ class Extractor extends MonthExtractor {
             else if (h === 'DENUMIRE COMERCIALA') colModel = col;
             else if (h === 'CATEGORIE NATIONALA') colNatCat = col;
             else if (h === 'COMBUSTIBIL') colFuel = col;
-            else if (h === 'AN FABRICATIE') colMfgYear = col;
             else if (h === 'CATEGORIE COMUNITARA') colEuCat = col;
             else if (h === 'MOTIV RADIERE') colReason = col;
             else if (h === 'TOTAL') colTotal = col;
@@ -1196,23 +1142,16 @@ class Extractor extends MonthExtractor {
       const model = cleanNullableText(cells[colModel]);
       const nationalCategory = cleanNullableText(cells[colNatCat]);
       const euCategory = cleanNullableText(cells[colEuCat]);
-      const fuelRaw = cleanNullableText(cells[colFuel]);
-      const fuelGroup = classifyFuel(fuelRaw);
+      const fuelGroup = classifyFuel(cleanNullableText(cells[colFuel]));
       const reason = cleanNullableText(cells[colReason]) || 'UNKNOWN';
-      const county = cleanNullableText(cells[colCounty]) || 'UNKNOWN';
-      const mfgYear = parseOptionalYear(cells[colMfgYear]);
 
       const key = [
         nationalCategory ?? '',
         euCategory ?? '',
         brand,
-        brandRaw,
         model ?? '',
         fuelGroup,
-        fuelRaw ?? '',
         reason,
-        county,
-        mfgYear ?? '',
       ].join('\x1f');
 
       let acc = groups.get(key);
@@ -1221,13 +1160,9 @@ class Extractor extends MonthExtractor {
           national_category: nationalCategory,
           eu_category: euCategory,
           brand,
-          brand_raw: brandRaw,
           model,
           fuel_group: fuelGroup,
-          fuel_raw: fuelRaw,
           reason,
-          county,
-          manufacture_year: mfgYear,
           deregistrations: 0,
         };
         groups.set(key, acc);
@@ -1250,13 +1185,9 @@ class Extractor extends MonthExtractor {
           national_category: acc.national_category,
           eu_category: acc.eu_category,
           brand: acc.brand,
-          brand_raw: acc.brand_raw,
           model: acc.model,
           fuel_group: acc.fuel_group,
-          fuel_raw: acc.fuel_raw,
           reason: acc.reason,
-          county: acc.county,
-          manufacture_year: acc.manufacture_year,
           deregistrations: acc.deregistrations,
         })
       );
@@ -1403,15 +1334,9 @@ class Extractor extends MonthExtractor {
           registration_type: acc.registration_type,
           eu_category: acc.eu_category,
           brand: acc.brand,
-          brand_raw: acc.brand_raw,
           model: acc.model,
-          subcategory: acc.subcategory,
           fuel_group: acc.fuel_group,
-          fuel_raw: acc.fuel_raw,
-          traction_type: acc.traction_type,
           owner_type: acc.owner_type,
-          county: acc.county,
-          manufacture_year: acc.manufacture_year,
           registrations: acc.registrations,
           avg_power_kw: round2(acc.powerSum, acc.powerCount),
           avg_engine_cc: round2(acc.ccSum, acc.ccCount),
