@@ -521,6 +521,30 @@ class Extractor extends MonthExtractor {
       }
     }
 
+    const ym = dateId.year * 100 + dateId.month;
+    const hasCo2WltpCol = colIndex['CO2WLTP'] !== undefined;
+    const hasAutoElecCol = colIndex['AUTOELEC'] !== undefined;
+    if (!hasCo2WltpCol) {
+      if (ym >= 201807) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period} columna "CO2WLTP" ausente en ${fileData.path} (esperada desde 2018-07)`
+        );
+      }
+      console.warn(
+        `[${EXTRACTOR_TAG}] ${period} columna "CO2WLTP" ausente en ${fileData.path} (histórico previo a 2018-07); avg_co2_wltp_g_km será null`
+      );
+    }
+    if (!hasAutoElecCol) {
+      if (ym >= 202002) {
+        throw new Error(
+          `[${EXTRACTOR_TAG}] ${period} columna "AUTOELEC" ausente en ${fileData.path} (esperada desde 2020-02)`
+        );
+      }
+      console.warn(
+        `[${EXTRACTOR_TAG}] ${period} columna "AUTOELEC" ausente en ${fileData.path} (histórico previo a 2020-02); avg_electric_range_km será null`
+      );
+    }
+
     const groups = new Map<string, GroupAccumulator>();
 
     let allVehiclesNew = 0;
@@ -591,16 +615,14 @@ class Extractor extends MonthExtractor {
         fileData.path
       );
 
-      const hasCo2WltpCol = colIndex['CO2WLTP'] !== undefined;
       const rawCo2 = hasCo2WltpCol
         ? parseOptionalNonNegativeNumber(row[colIndex['CO2WLTP']])
         : null;
       const co2 =
         rawCo2 !== null ? rawCo2 : hasCo2WltpCol && fuelGroup === 'BEV' ? 0 : null;
-      const electricRange =
-        colIndex['AUTOELEC'] !== undefined
-          ? parseOptionalNonNegativeNumber(row[colIndex['AUTOELEC']])
-          : null;
+      const electricRange = hasAutoElecCol
+        ? parseOptionalNonNegativeNumber(row[colIndex['AUTOELEC']])
+        : null;
       const powerKw = parseOptionalNonNegativeNumber(row[colIndex['PKW']]);
 
       if (vehicleClass === 'CAR') {
