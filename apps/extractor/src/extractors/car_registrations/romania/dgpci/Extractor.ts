@@ -744,8 +744,15 @@ class Extractor extends MonthExtractor {
       if (matchedFile) break;
     }
 
-    if (!matchedFile || !matchedFile.urlFileName) {
+    if (!matchedFile) {
       return null;
+    }
+    if (!matchedFile.urlFileName) {
+      throw new Error(
+        `[${EXTRACTOR_TAG}] ${period}: matched archive attachment "${
+          matchedFile.fileName ?? '(unnamed)'
+        }" in post "${matchedTitle}" has no urlFileName`
+      );
     }
 
     const downloadUrl = `${FILES_BASE_URL}${matchedFile.urlFileName}`;
