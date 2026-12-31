@@ -28,6 +28,7 @@ const VehicleCategoryEnum = z.enum([
   'pc',
   'lcv',
   'truck_over_3_5t',
+  'truck_from_6t',
   'truck_from_12t',
   'bus',
   'motorcycle',
@@ -163,6 +164,8 @@ function matchCategory(
   if (key === 'samochody dostawcze' || key === 'dostawcze') return 'lcv';
   if (key.includes('ciezarowe') && key.includes('3,5'))
     return 'truck_over_3_5t';
+  if (key.includes('ciezarowe') && key.includes('6t'))
+    return 'truck_from_6t';
   if (key.includes('ciezarowe') && key.includes('12t'))
     return 'truck_from_12t';
   if (key === 'autobusy') return 'bus';
