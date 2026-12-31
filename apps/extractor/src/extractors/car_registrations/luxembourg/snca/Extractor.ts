@@ -571,7 +571,8 @@ class Extractor extends MonthExtractor {
         fileData.path
       );
 
-      const co2 = parseOptionalNonNegativeNumber(row[colIndex['CO2WLTP']]);
+      const rawCo2 = parseOptionalNonNegativeNumber(row[colIndex['CO2WLTP']]);
+      const co2 = rawCo2 !== null ? rawCo2 : fuelGroup === 'BEV' ? 0 : null;
       const electricRange = parseOptionalNonNegativeNumber(
         row[colIndex['AUTOELEC']]
       );
